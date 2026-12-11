@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Logo } from "./Logo";
+import Image from "next/image";
 import type { Settings } from "@/lib/settings";
 
 export function SiteFooter({ settings }: { settings: Settings }) {
@@ -13,8 +13,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
     <footer className="mt-auto bg-ink text-mint-50">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:grid-cols-4">
         <div className="flex flex-col gap-3 md:col-span-1">
-          <Logo light />
-          <p className="font-display text-xl font-bold text-sun-300">Du fruit, du fun, du peps !</p>
+          <Image src="/images/logo-fresh-mood.png" alt="Fresh Mood — Du fruit, du fun, du peps" width={112} height={100} className="h-28 w-28 rounded-full bg-white object-contain p-2" />
           <p className="text-sm text-mint-100/80">Healthy Food · Everyday Meals · Natural Drinks. Cotonou et Abomey-Calavi.</p>
         </div>
         <FooterCol title="Commander" links={[["/menu", "Notre menu"], ["/programmes", "Programmes"], ["/abonnements", "Abonnements"], ["/comment-commander", "Comment commander ?"], ["/livraison", "Livraison"]]} />

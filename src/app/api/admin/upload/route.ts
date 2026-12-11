@@ -4,7 +4,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import { uploadDir } from "@/lib/uploads";
+import { supabaseStorage, uploadDir, uploadToSupabase } from "@/lib/uploads";
 
 const MAX = 5 * 1024 * 1024;
 
@@ -24,6 +24,15 @@ export async function POST(req: Request) {
   if (!ext) return NextResponse.json({ error: "Formats acceptés : JPG, PNG, WebP" }, { status: 415 });
 
   const name = `${Date.now().toString(36)}-${randomBytes(6).toString("hex")}.${ext}`;
+  if (supabaseStorage()) {
+    try {
+      const type = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" }[ext];
+      return NextResponse.json({ url: await uploadToSupabase(name, buf, type) });
+    } catch (e) {
+      console.error(e);
+      return NextResponse.json({ error: "L'envoi de la photo a échoué. Réessaie." }, { status: 502 });
+    }
+  }
   await mkdir(uploadDir(), { recursive: true });
   await writeFile(path.join(uploadDir(), name), buf);
   return NextResponse.json({ url: `/media/${name}` });

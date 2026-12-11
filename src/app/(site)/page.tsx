@@ -1,9 +1,11 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Illustration, theme } from "@/components/Illustration";
 import { ProductCard } from "@/components/ProductCard";
 import { NewsletterForm } from "@/components/NewsletterForm";
 import { getCategories, getPopularProducts } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
+import { CATEGORY_PHOTOS } from "@/lib/brand-photos";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +65,13 @@ export default async function HomePage() {
                   {c.tagline && <p className={`max-w-[14rem] text-sm ${t.sub}`}>{c.tagline}</p>}
                 </div>
                 <span className={`relative z-10 w-fit rounded-full px-3.5 py-1.5 text-sm font-bold ${t.chip}`}>Voir la carte →</span>
-                <Illustration kind={t.art} className="absolute -bottom-6 -right-6 h-40 w-40 transition group-hover:rotate-6" />
+                {CATEGORY_PHOTOS[c.slug] ? (
+                  <div className="absolute -bottom-8 -right-8 h-44 w-44 overflow-hidden rounded-full ring-4 ring-white/80 transition group-hover:scale-105">
+                    <Image src={CATEGORY_PHOTOS[c.slug]} alt="" fill sizes="176px" className="object-cover" />
+                  </div>
+                ) : (
+                  <Illustration kind={t.art} className="absolute -bottom-6 -right-6 h-40 w-40 transition group-hover:rotate-6" />
+                )}
               </Link>
             );
           })}
@@ -84,16 +92,26 @@ export default async function HomePage() {
       )}
 
       {/* ───── Smoothies ───── */}
-      {drinks.length > 0 && (
-        <section className="relative overflow-hidden bg-sun-300 py-14">
-          <div className="absolute -left-10 top-10 h-40 w-40 rounded-full bg-sun-200" aria-hidden="true" />
-          <div className="relative mx-auto max-w-6xl px-4">
-            <SectionTitle kicker="Fresh Drinks" title="Du fruit, du fun, du peps !" kickerClass="text-ink" />
-            <p className="mt-2 max-w-xl text-ink/80">Smoothies et jus préparés à la commande, avec des fruits frais.</p>
-            <ProductRow products={drinks} />
+      <section className="relative overflow-hidden bg-sun-300 py-14">
+        <div className="absolute -left-10 top-10 h-40 w-40 rounded-full bg-sun-200" aria-hidden="true" />
+        <div className="relative mx-auto max-w-6xl px-4">
+          <div className="grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+            <div>
+              <SectionTitle kicker="Fresh Drinks" title="Du fruit, du fun, du peps !" kickerClass="text-ink" />
+              <p className="mt-3 max-w-md text-lg text-ink/80">Smoothies et jus préparés à la commande, avec des fruits frais.</p>
+              <Link href="/gamme/fresh-drinks" className="mt-6 inline-flex h-12 items-center rounded-2xl bg-ink px-6 font-bold text-white hover:bg-mint-900">Voir les boissons</Link>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {DRINK_PHOTOS.map((src, i) => (
+                <div key={src} className={`relative aspect-[3/4] overflow-hidden rounded-[24px] shadow-lg ring-4 ring-white/70 ${i === 1 ? "translate-y-6" : ""}`}>
+                  <Image src={`/images/${src}.webp`} alt="" fill sizes="(min-width: 768px) 200px, 30vw" className="object-cover" />
+                </div>
+              ))}
+            </div>
           </div>
-        </section>
-      )}
+          {drinks.length > 0 && <div className="mt-4"><ProductRow products={drinks} /></div>}
+        </div>
+      </section>
 
       {/* ───── Fresh Fit / Balance ───── */}
       <section className="mx-auto grid max-w-6xl gap-5 px-4 py-14 md:grid-cols-2">
@@ -201,6 +219,8 @@ export default async function HomePage() {
   );
 }
 
+const DRINK_PHOTOS = ["smoothie-fraise-chantilly", "smoothie-coco-cajou", "smoothie-gingembre-citron"];
+
 function SectionTitle({ kicker, title, kickerClass = "text-mint-700" }: { kicker: string; title: string; kickerClass?: string }) {
   return (
     <div>
@@ -224,18 +244,17 @@ function ProductRow({ products }: { products: Awaited<ReturnType<typeof getPopul
 
 function HeroArt() {
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[460px]" aria-hidden="true">
-      <div className="absolute inset-[8%] rounded-full bg-white shadow-2xl shadow-mint-900/10" />
-      <div className="float-slow absolute inset-[14%]">
-        <Illustration kind="bowl" className="h-full w-full" />
+    <div className="relative mx-auto aspect-square w-full max-w-[480px]">
+      <div className="absolute inset-[6%] overflow-hidden rounded-[44%_56%_52%_48%/48%_44%_56%_52%] shadow-2xl shadow-mint-900/20 ring-8 ring-white">
+        <Image src="/images/smoothie-mangue-trio.webp" alt="Smoothies mangue Fresh Mood" fill priority sizes="(min-width: 768px) 440px, 90vw" className="object-cover" />
       </div>
-      <div className="absolute -right-2 top-[6%] h-[34%] w-[34%] rotate-6 rounded-[28px] bg-sun-300 p-3 shadow-xl">
-        <Illustration kind="glass" className="h-full w-full" />
+      <div className="float-slow absolute -right-1 top-[2%] h-[32%] w-[32%] rotate-6 overflow-hidden rounded-[26px] shadow-xl ring-4 ring-white">
+        <Image src="/images/smoothie-fraise-ananas.webp" alt="" fill sizes="160px" className="object-cover" />
       </div>
-      <div className="absolute -left-2 bottom-[6%] h-[32%] w-[32%] -rotate-6 rounded-[28px] bg-grape-100 p-3 shadow-xl">
-        <Illustration kind="salad" className="h-full w-full" />
+      <div className="absolute -left-1 bottom-[4%] h-[30%] w-[30%] -rotate-6 overflow-hidden rounded-[26px] shadow-xl ring-4 ring-white">
+        <Image src="/images/jus-passion-orange.webp" alt="" fill sizes="150px" className="object-cover" />
       </div>
-      <div className="absolute bottom-[14%] right-0 rounded-2xl bg-ink px-4 py-3 text-white shadow-xl">
+      <div className="absolute bottom-[10%] right-[2%] rounded-2xl bg-ink px-4 py-3 text-white shadow-xl" aria-hidden="true">
         <div className="text-xs text-mint-200">Bowl, smoothie,</div>
         <div className="font-display text-lg font-bold">plat du jour</div>
       </div>

@@ -12,7 +12,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "demo:add": "tsx scripts/demo-data.ts add",
-    "demo:remove": "tsx scripts/demo-data.ts remove"
+    "demo:remove": "tsx scripts/demo-data.ts remove",
+    "vercel-build": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts && next build"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

@@ -49,13 +49,16 @@ Administration : `/admin`, avec le téléphone et le mot de passe définis dans 
 | `npm test` | Tests unitaires et d'intégration (base PostgreSQL requise) |
 | `BASE_URL=… ADMIN_PHONE=… ADMIN_PASSWORD=… node tests/e2e/parcours.cjs` | Parcours de bout en bout (Playwright) contre un serveur lancé |
 
-## Déploiement
+## Déploiement (Vercel + Supabase)
 
-1. Un serveur Node.js (VPS ou hébergeur Node) et une base PostgreSQL gérée.
-2. Renseigner les variables de `.env.example` dans l'hébergeur (jamais dans le code).
-3. `npm ci && npx prisma migrate deploy && npm run build && npm run start`.
-4. `UPLOAD_DIR` doit pointer vers un disque persistant (sinon les photos sont perdues à chaque redéploiement).
-5. HTTPS obligatoire (le cookie de session est `secure` en production).
+1. **Supabase** : créer un projet (région Europe, ex. Paris). Dans *Connect*, copier l'adresse « Transaction pooler » (port 6543) et l'adresse « Session pooler » ou « Direct » (port 5432). Dans *Project Settings → API*, copier l'URL du projet et la clé `service_role`.
+2. **Vercel** : *Add New → Project*, importer le dépôt GitHub, branche `plateforme`. Renseigner les variables :
+   `DATABASE_URL` (port 6543, en ajoutant `?pgbouncer=true`), `DIRECT_URL` (port 5432), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `PAYMENT_MODE=demo`, `SEED_ADMIN_PHONE`, `SEED_ADMIN_PASSWORD`, `SEED_ADMIN_NAME`.
+3. Déployer. `vercel.json` lance `npm run vercel-build` : migrations, création des gammes et du compte admin (sans écraser un mot de passe existant), puis build.
+4. Les photos envoyées depuis l'admin vont dans le bucket public `produits` de Supabase, créé automatiquement au premier envoi.
+5. Nom de domaine : *Vercel → Settings → Domains*, puis modifier les DNS chez le registraire.
+
+Hors Vercel (VPS) : `npm ci && npx prisma migrate deploy && npm run build && npm run start`, avec `UPLOAD_DIR` sur un disque persistant et HTTPS obligatoire.
 
 ## Guide rapide pour le fondateur
 

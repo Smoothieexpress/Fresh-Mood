@@ -1,5 +1,7 @@
 "use server";
 
+import { isAllowedImageUrl } from "@/lib/uploads";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -83,7 +85,7 @@ const productSchema = z.object({
   ingredients: z.string().trim().max(1000).optional(),
   allergens: list,
   goals: list,
-  imageUrl: z.string().trim().max(300).regex(/^(\/media\/[A-Za-z0-9._-]+)?$/, "Image invalide").optional(),
+  imageUrl: z.string().trim().max(400).refine(isAllowedImageUrl, "Image invalide").optional(),
   isAvailable: z.boolean(),
   isFeatured: z.boolean(),
   isNew: z.boolean(),
