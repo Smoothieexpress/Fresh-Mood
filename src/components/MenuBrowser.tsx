@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AutoSubmitSelect } from "./AutoSubmitSelect";
+import { FilterToggle } from "./FilterToggle";
 import { ProductCard } from "./ProductCard";
 import { GOALS, getCategories, getProducts, type ProductFilter } from "@/lib/catalog";
 
@@ -13,6 +15,9 @@ export async function MenuBrowser({ basePath, filter, lockedCategory }: { basePa
     return s ? `?${s}` : "";
   };
 
+  const extra = (filter.maxPrice ? 1 : 0) + (filter.sort && filter.sort !== "popular" ? 1 : 0);
+  const hasFilters = !!(filter.q || filter.goal || extra);
+
   return (
     <div className="flex flex-col gap-6">
       <nav aria-label="Gammes" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
@@ -24,32 +29,54 @@ export async function MenuBrowser({ basePath, filter, lockedCategory }: { basePa
         ))}
       </nav>
 
-      <form action={basePath} className="grid gap-3 rounded-3xl bg-mint-50 p-4 sm:grid-cols-[1fr_auto_auto_auto_auto]">
-        <label className="sr-only" htmlFor="q">Rechercher</label>
-        <input id="q" name="q" defaultValue={filter.q} placeholder="Rechercher un plat, un smoothie…" className="h-12 rounded-xl border border-mint-200 bg-white px-4 text-base" />
-        <label className="sr-only" htmlFor="objectif">Objectif</label>
-        <select id="objectif" name="objectif" defaultValue={filter.goal ?? ""} className="h-12 rounded-xl border border-mint-200 bg-white px-3">
-          <option value="">Tous les objectifs</option>
-          {Object.entries(GOALS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="prixMax">Prix maximum</label>
-        <select id="prixMax" name="prixMax" defaultValue={filter.maxPrice ? String(filter.maxPrice) : ""} className="h-12 rounded-xl border border-mint-200 bg-white px-3">
-          <option value="">Tous les prix</option>
-          {[1000, 2000, 3000, 5000, 7500, 10000].map((v) => (
-            <option key={v} value={v}>Jusqu&apos;à {v.toLocaleString("fr-FR")} F</option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="tri">Trier</label>
-        <select id="tri" name="tri" defaultValue={filter.sort ?? "popular"} className="h-12 rounded-xl border border-mint-200 bg-white px-3">
-          <option value="popular">Recommandés</option>
-          <option value="new">Nouveautés</option>
-          <option value="price-asc">Prix croissant</option>
-          <option value="price-desc">Prix décroissant</option>
-        </select>
-        <button className="h-12 rounded-xl bg-ink px-5 font-bold text-white">Filtrer</button>
+      {/* Objectifs : en un clic, sans menu déroulant */}
+      <nav aria-label="Objectifs" className="no-scrollbar -mx-4 -mt-2 flex gap-2 overflow-x-auto px-4">
+        {Object.entries(GOALS).map(([k, v]) => {
+          const active = filter.goal === k;
+          return (
+            <Link
+              key={k}
+              href={`${basePath}${params({ objectif: active ? undefined : k })}`}
+              aria-current={active ? "true" : undefined}
+              className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold transition ${active ? "bg-mint-700 text-white" : "bg-mint-50 text-mint-900 hover:bg-mint-100"}`}
+            >
+              {active ? "✓ " : ""}{v}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <form action={basePath} className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        {filter.goal && <input type="hidden" name="objectif" value={filter.goal} />}
+        <div className="flex min-w-0 flex-1 gap-2">
+          <label className="sr-only" htmlFor="q">Rechercher</label>
+          <input id="q" name="q" type="search" defaultValue={filter.q} placeholder="Rechercher un plat, un smoothie…" className="h-12 min-w-0 flex-1 rounded-xl border border-mint-200 bg-white px-4 text-base" />
+          <button className="h-12 shrink-0 rounded-xl bg-ink px-4 font-bold text-white" aria-label="Lancer la recherche">OK</button>
+        </div>
+        <FilterToggle label={`Prix et tri${extra > 0 ? ` (${extra})` : ""}`}>
+            <label className="sr-only" htmlFor="prixMax">Prix maximum</label>
+            <AutoSubmitSelect id="prixMax" name="prixMax" defaultValue={filter.maxPrice ? String(filter.maxPrice) : ""} className="h-12 min-w-0 rounded-xl border border-mint-200 bg-white px-3">
+              <option value="">Tous les prix</option>
+              {[1000, 2000, 3000, 5000, 7500, 10000].map((v) => (
+                <option key={v} value={v}>Jusqu&apos;à {v.toLocaleString("fr-FR")} F</option>
+              ))}
+            </AutoSubmitSelect>
+            <label className="sr-only" htmlFor="tri">Trier</label>
+            <AutoSubmitSelect id="tri" name="tri" defaultValue={filter.sort ?? "popular"} className="h-12 min-w-0 rounded-xl border border-mint-200 bg-white px-3">
+              <option value="popular">Recommandés</option>
+              <option value="new">Nouveautés</option>
+              <option value="price-asc">Prix croissant</option>
+              <option value="price-desc">Prix décroissant</option>
+            </AutoSubmitSelect>
+        </FilterToggle>
       </form>
+
+      {products.length > 0 && (
+        <p className="-mt-2 text-sm text-muted">
+          {products.length} produit{products.length > 1 ? "s" : ""}
+          {hasFilters && <> · <Link href={basePath} className="font-semibold text-mint-800 underline">Effacer les filtres</Link></>}
+        </p>
+      )}
 
       {products.length === 0 ? (
         <div className="rounded-3xl border-2 border-dashed border-mint-200 p-10 text-center">
