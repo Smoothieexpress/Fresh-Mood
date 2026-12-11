@@ -2,12 +2,12 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
+import { audit, createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
 import { isStaff } from "@/lib/permissions";
 
-export type AuthState = { error?: string; values?: Record<string, string> };
+export type AuthState = { error?: string; success?: string; values?: Record<string, string> };
 
 function safeNext(next: FormDataEntryValue | null) {
   const s = typeof next === "string" ? next : "";
@@ -88,4 +88,28 @@ export async function registerAction(_prev: AuthState, form: FormData): Promise<
 export async function logoutAction() {
   await destroySession();
   redirect("/");
+}
+
+/** Changement de son propre mot de passe : vérifie l'ancien, déconnecte les autres appareils. */
+export async function changePasswordAction(_prev: AuthState, form: FormData): Promise<AuthState> {
+  const me = await getCurrentUser();
+  if (!me) redirect("/connexion?suite=/compte");
+  const current = String(form.get("current") ?? "");
+  const next = String(form.get("next") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  if (next.length < 10) return { error: "Le nouveau mot de passe doit faire au moins 10 caractères." };
+  if (next.length > 200) return { error: "Mot de passe trop long." };
+  if (next !== confirm) return { error: "Les deux nouveaux mots de passe ne sont pas identiques." };
+  const key = `pw:${me.id}`;
+  if (tooMany(key)) return { error: "Trop d'essais. Réessaie dans 15 minutes." };
+  const user = await db.user.findUnique({ where: { id: me.id } });
+  if (!user || !(await verifyPassword(user.passwordHash, current))) {
+    fail(key);
+    return { error: "Mot de passe actuel incorrect." };
+  }
+  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
+  await db.session.deleteMany({ where: { userId: user.id } });
+  await createSession(user.id);
+  await audit(user.id, "password.change", "User", user.id);
+  return { success: "Mot de passe modifié. Tes autres appareils ont été déconnectés." };
 }

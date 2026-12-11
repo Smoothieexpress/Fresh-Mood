@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { loginAction, registerAction, type AuthState } from "@/actions/auth";
+import { changePasswordAction, loginAction, registerAction, type AuthState } from "@/actions/auth";
 
 const input = "h-12 rounded-xl border border-mint-200 px-4 text-base";
 
@@ -36,6 +36,20 @@ export function RegisterForm({ next }: { next?: string }) {
       {state.error && <p role="alert" className="font-semibold text-red-800">{state.error}</p>}
       <button disabled={pending} className="rounded-2xl bg-mint-700 py-3.5 text-[17px] font-bold text-white hover:bg-mint-800 disabled:opacity-60">{pending ? "Création…" : "Créer mon compte"}</button>
       <p className="text-xs text-muted">En créant un compte, tu acceptes nos <Link href="/conditions-generales" className="underline">conditions</Link> et notre <Link href="/confidentialite" className="underline">politique de confidentialité</Link>.</p>
+    </form>
+  );
+}
+
+export function ChangePasswordForm() {
+  const [state, action, pending] = useActionState<AuthState, FormData>(changePasswordAction, {});
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <label className="flex flex-col gap-1.5"><span className="font-semibold">Mot de passe actuel</span><input name="current" type="password" autoComplete="current-password" required className={input} /></label>
+      <label className="flex flex-col gap-1.5"><span className="font-semibold">Nouveau mot de passe (10 caractères minimum)</span><input name="next" type="password" autoComplete="new-password" minLength={10} required className={input} /></label>
+      <label className="flex flex-col gap-1.5"><span className="font-semibold">Confirmer le nouveau mot de passe</span><input name="confirm" type="password" autoComplete="new-password" minLength={10} required className={input} /></label>
+      {state.error && <p role="alert" className="font-semibold text-red-800">{state.error}</p>}
+      {state.success && <p role="status" className="font-semibold text-mint-800">{state.success}</p>}
+      <button disabled={pending} className="h-12 w-fit rounded-xl bg-ink px-5 font-bold text-white hover:bg-mint-900 disabled:opacity-60">{pending ? "Enregistrement…" : "Changer le mot de passe"}</button>
     </form>
   );
 }

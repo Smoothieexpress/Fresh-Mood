@@ -39,8 +39,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="hidden border-t border-white/10 p-5 text-sm lg:block">
           <p className="font-semibold">{user.name}</p>
           <p className="text-mint-100/80">{ROLE_LABELS[user.role]}</p>
-          <div className="mt-3 flex gap-3">
+          <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
             <Link href="/" className="text-mint-200 underline">Voir le site</Link>
+            <Link href="/compte#mot-de-passe" className="text-mint-200 underline">Mot de passe</Link>
             <form action={logoutAction}><button className="text-mint-200 underline">Déconnexion</button></form>
           </div>
         </div>

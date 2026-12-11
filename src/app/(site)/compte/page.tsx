@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { logoutAction } from "@/actions/auth";
+import { ChangePasswordForm } from "@/components/AuthForms";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fcfa, formatDateTime } from "@/lib/format";
@@ -48,6 +49,11 @@ export default async function AccountPage() {
           ))}
         </ul>
       )}
+
+      <section id="mot-de-passe" className="mt-10 max-w-md rounded-3xl border border-mint-100 p-5">
+        <h2 className="mb-3 text-xl font-bold">Changer mon mot de passe</h2>
+        <ChangePasswordForm />
+      </section>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-2">
         <div className="rounded-3xl border border-dashed border-mint-200 p-5">
