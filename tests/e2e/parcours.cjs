@@ -94,7 +94,8 @@ async function step(name, fn) {
   await step("Produit indisponible : refus côté serveur", async () => {
     // Appel direct du calcul avec un produit inexistant via le formulaire est impossible ; on vérifie l'UI.
     await page.goto(`${BASE}/admin`);
-    await page.waitForURL(/\/connexion/, { waitUntil: "commit" }); // un client non connecté est renvoyé vers la connexion
+    if (process.env.ADMIN_ACCESS_KEY) await page.getByText("Cette page n'existe pas").waitFor(); // administration cachée sans le lien secret
+    else await page.waitForURL(/\/connexion/, { waitUntil: "commit" }); // un client non connecté est renvoyé vers la connexion
   });
 
   // ─── Administration (ordinateur) ───
@@ -103,7 +104,9 @@ async function step(name, fn) {
   admin.on("pageerror", (e) => errors.push(e.message));
 
   await step("Connexion admin refusée avec un mauvais mot de passe", async () => {
-    await admin.goto(`${BASE}/connexion`);
+    // Lien d'accès secret (si configuré), puis renvoi vers la connexion avec retour vers /admin
+    await admin.goto(process.env.ADMIN_ACCESS_KEY ? `${BASE}/acces/${process.env.ADMIN_ACCESS_KEY}` : `${BASE}/admin`);
+    await admin.waitForURL(/\/connexion/, { waitUntil: "commit" });
     await admin.getByLabel("Téléphone").fill(process.env.ADMIN_PHONE);
     await admin.getByLabel("Mot de passe").fill("mauvais-mot-de-passe");
     await admin.getByRole("button", { name: "Se connecter" }).click();
@@ -166,7 +169,8 @@ async function step(name, fn) {
     await form.getByRole("button", { name: "Créer le compte" }).click();
     await admin.getByText("Compte créé").waitFor();
     const k = await (await browser.newContext()).newPage();
-    await k.goto(`${BASE}/connexion`);
+    await k.goto(process.env.ADMIN_ACCESS_KEY ? `${BASE}/acces/${process.env.ADMIN_ACCESS_KEY}` : `${BASE}/admin`);
+    await k.waitForURL(/\/connexion/, { waitUntil: "commit" });
     await k.getByLabel("Téléphone").fill(phoneUsed);
     await k.getByLabel("Mot de passe").fill("cuisine-test-123");
     await k.getByRole("button", { name: "Se connecter" }).click();

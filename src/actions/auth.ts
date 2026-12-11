@@ -5,7 +5,6 @@ import { z } from "zod";
 import { audit, createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalizePhone } from "@/lib/phone";
-import { isStaff } from "@/lib/permissions";
 
 export type AuthState = { error?: string; success?: string; values?: Record<string, string> };
 
@@ -48,7 +47,7 @@ export async function loginAction(_prev: AuthState, form: FormData): Promise<Aut
   }
   attempts.delete(phone);
   await createSession(user.id);
-  redirect(safeNext(form.get("suite")) ?? (isStaff(user.role) ? "/admin" : "/compte"));
+  redirect(safeNext(form.get("suite")) ?? "/compte");
 }
 
 const registerSchema = z.object({

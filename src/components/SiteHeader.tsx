@@ -3,7 +3,6 @@ import { Logo } from "./Logo";
 import { CartButton } from "./cart/CartButton";
 import { MobileMenu } from "./MobileMenu";
 import { getCurrentUser } from "@/lib/auth";
-import { isStaff } from "@/lib/permissions";
 
 export const NAV = [
   { href: "/menu", label: "Menu" },
@@ -17,7 +16,7 @@ export const NAV = [
 export async function SiteHeader() {
   const user = await getCurrentUser();
   const account = user
-    ? { href: isStaff(user.role) ? "/admin" : "/compte", label: isStaff(user.role) ? "Admin" : "Mon compte" }
+    ? { href: "/compte", label: "Mon compte" }
     : { href: "/connexion", label: "Connexion" };
   return (
     <header className="sticky top-0 z-40 border-b border-mint-100 bg-white/90 backdrop-blur">

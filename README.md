@@ -62,6 +62,7 @@ Hors Vercel (VPS) : `npm ci && npx prisma migrate deploy && npm run build && npm
 
 ## Guide rapide pour le fondateur
 
+- **Accès à l'administration** : l'admin n'est lié nulle part sur le site. On y entre par le lien secret `https://<site>/acces/<ADMIN_ACCESS_KEY>` (variable d'environnement Vercel), une fois par appareil ; ensuite `/admin` fonctionne sur cet appareil pendant 1 an. Sans ce passage, `/admin` affiche « page introuvable ». Le mot de passe reste demandé. Pour changer le lien : modifier `ADMIN_ACCESS_KEY` sur Vercel et redéployer (les anciens appareils devront repasser par le nouveau lien).
 - **Produits** : Admin → Produits → Nouveau. Nom, gamme, prix en FCFA, photo, étapes de personnalisation (préréglages « Bowl », « Tailles »…). Les valeurs nutritionnelles ne s'affichent comme validées que si vous cochez la case.
 - **Rendre un produit indisponible** : bouton dans la liste des produits ; il disparaît du site sans être supprimé.
 - **Zones de livraison** : Admin → Zones (frais, minimum de commande, activation).
