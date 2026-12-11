@@ -29,7 +29,7 @@ export default async function ProductsAdmin({ searchParams }: PageProps<"/admin/
           <ul className="flex flex-col divide-y divide-mint-50">
             {products.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-4 py-3">
-                <ProductVisual imageUrl={p.imageUrl} name={p.name} categoryTheme={p.category.theme} className="h-14 w-14 rounded-xl" sizes="56px" />
+                <ProductVisual imageUrl={p.imageUrl} name={p.name} categoryTheme={p.category.theme} ingredients={p.ingredients} className="h-14 w-14 rounded-xl" sizes="56px" />
                 <div className="min-w-0 flex-1">
                   <Link href={`/admin/produits/${p.id}`} className="font-bold hover:underline">{p.name}</Link>
                   <p className="text-sm text-muted">{p.category.name} · {fcfa(p.price)}{p._count.optionGroups ? ` · ${p._count.optionGroups} étape(s) de personnalisation` : ""}{p.nutritionValidated ? " · nutrition validée" : ""}</p>

@@ -49,7 +49,7 @@ export default async function ProductPage({ params }: PageProps<"/produit/[slug]
       </nav>
       <div className="grid gap-8 md:grid-cols-2 md:gap-12">
         <div className="md:sticky md:top-24 md:self-start">
-          <ProductVisual imageUrl={product.imageUrl} name={product.name} categoryTheme={product.category.theme} className="aspect-square rounded-[32px]" sizes="(max-width: 768px) 100vw, 50vw" priority />
+          <ProductVisual imageUrl={product.imageUrl} name={product.name} categoryTheme={product.category.theme} ingredients={product.ingredients} className="aspect-square rounded-[32px]" sizes="(max-width: 768px) 100vw, 50vw" priority />
         </div>
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">

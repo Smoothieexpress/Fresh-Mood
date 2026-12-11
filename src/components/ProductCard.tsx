@@ -17,6 +17,7 @@ export function ProductCard({ product, compact = false }: { product: ProductCard
           imageUrl={product.imageUrl}
           name={product.name}
           categoryTheme={product.category.theme}
+          ingredients={product.ingredients}
           className={compact ? "aspect-[4/3]" : "aspect-[5/4]"}
           sizes="(max-width: 640px) 70vw, 25vw"
         />
