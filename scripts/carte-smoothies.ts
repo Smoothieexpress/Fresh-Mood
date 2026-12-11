@@ -6,10 +6,7 @@
  *   npx tsx scripts/carte-smoothies.ts
  */
 import "dotenv/config";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../src/generated/prisma/client";
-
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+import { db, upsertProduct } from "./lib-carte";
 
 const SMALL = 1500;
 const BASE: Record<string, number> = { eau: 0, lait: 300, yaourt: 500, "lait de coco": 300 };
@@ -66,30 +63,6 @@ function goalsOf(r: R) {
   if (r.family === "bienetre" || r.sups?.some((s) => s === "gingembre" || s === "avoine")) g.add("energie");
   if (r.sups?.some((s) => s === "avoine" || s === "chia")) g.add("fibres");
   return [...g];
-}
-
-async function upsertProduct(categoryId: string, position: number, data: {
-  slug: string; name: string; price: number; description: string; ingredients: string; portion?: string;
-  allergens: string[]; goals: string[]; imageUrl?: string; isFeatured?: boolean;
-  groups: { name: string; min: number; max: number; options: [string, number][] }[];
-}) {
-  if (await db.product.findUnique({ where: { slug: data.slug } })) {
-    console.log(`= ${data.name} existe déjà, inchangé`);
-    return;
-  }
-  const { groups, ...rest } = data;
-  await db.product.create({
-    data: {
-      ...rest, categoryId, position, prepMinutes: 5,
-      optionGroups: {
-        create: groups.map((g, gi) => ({
-          name: g.name, position: gi, minSelect: g.min, maxSelect: g.max,
-          options: { create: g.options.map(([name, priceDelta], oi) => ({ name, priceDelta, position: oi })) },
-        })),
-      },
-    },
-  });
-  console.log(`+ ${data.name} · ${data.price} F`);
 }
 
 async function main() {

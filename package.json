@@ -13,8 +13,9 @@
     "db:seed": "prisma db seed",
     "demo:add": "tsx scripts/demo-data.ts add",
     "demo:remove": "tsx scripts/demo-data.ts remove",
-    "vercel-build": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts && (test \"$IMPORT_CARTE\" != \"1\" || tsx scripts/carte-smoothies.ts) && next build",
-    "carte:smoothies": "tsx scripts/carte-smoothies.ts"
+    "vercel-build": "prisma generate && prisma migrate deploy && tsx prisma/seed.ts && (test \"$IMPORT_CARTE\" != \"1\" || (tsx scripts/carte-smoothies.ts && tsx scripts/carte-plats.ts)) && next build",
+    "carte:smoothies": "tsx scripts/carte-smoothies.ts",
+    "carte:plats": "tsx scripts/carte-plats.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

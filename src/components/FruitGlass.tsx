@@ -6,6 +6,7 @@ const FRUIT_COLORS: [RegExp, string][] = [
   [/kiwi/i, "#86bf3f"], [/pomme/i, "#bcd96b"], [/poire/i, "#dfe48c"], [/bissap|hibiscus/i, "#9b1b3d"],
   [/baobab/i, "#efe3c8"], [/coco/i, "#efe7d8"], [/spiruline|moringa/i, "#1f7a5a"], [/cacahu[eè]te|arachide/i, "#b37a46"],
   [/avoine/i, "#d8c296"], [/chia/i, "#4a4a48"], [/gingembre/i, "#e2bf86"], [/miel/i, "#e9a12a"],
+  [/chocolat/i, "#5a3220"], [/oreo|biscuit/i, "#2a2a2a"], [/cr[eè]me glac[eé]e/i, "#faf3e6"], [/\blait\b/i, "#fbf7ef"],
 ];
 
 export function fruitColors(text: string | null | undefined) {
