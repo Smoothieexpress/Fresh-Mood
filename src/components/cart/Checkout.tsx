@@ -170,7 +170,7 @@ export function Checkout(props: {
                 {l.quantity} × {l.name}
                 {l.optionLabels.length > 0 && <span className="block text-xs text-muted">{l.optionLabels.join(" · ")}</span>}
               </span>
-              <span className="font-semibold">{fcfa(l.unitPrice * l.quantity)}</span>
+              <span className="shrink-0 whitespace-nowrap font-semibold">{fcfa(l.unitPrice * l.quantity)}</span>
             </li>
           ))}
         </ul>

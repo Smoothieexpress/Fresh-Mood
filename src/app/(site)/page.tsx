@@ -83,7 +83,7 @@ export default async function HomePage() {
         <section className="bg-mint-50 py-14">
           <div className="mx-auto max-w-6xl px-4">
             <div className="flex items-end justify-between gap-4">
-              <SectionTitle kicker="Les plus commandés" title="Ce que tout le monde adore" />
+              <SectionTitle kicker="Notre sélection" title="Nos coups de cœur" />
               <Link href="/menu" className="hidden font-bold text-mint-800 hover:underline sm:block">Tout le menu →</Link>
             </div>
             <ProductRow products={popular} />

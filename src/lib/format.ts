@@ -2,7 +2,8 @@ const nf = new Intl.NumberFormat("fr-FR");
 
 /** 3500 → "3 500 F" */
 export function fcfa(amount: number): string {
-  return `${nf.format(amount).replace(/ | /g, " ")} F`;
+  // Espaces insécables : un montant ne se coupe jamais en fin de ligne.
+  return `${nf.format(amount).replace(/[\s\u202f]/g, "\u00a0")}\u00a0F`;
 }
 
 export function slugify(input: string): string {
