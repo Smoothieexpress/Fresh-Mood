@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Fresh Mood — plateforme web
 
-## Getting Started
+Site de commande, espace client, cuisine et administration de Fresh Mood (Cotonou, Abomey-Calavi).
+Next.js 16 (App Router), PostgreSQL et Prisma 7, Tailwind CSS 4.
 
-First, run the development server:
+## État du projet
+
+### Construit et testé
+- Site public : accueil, menu avec filtres, pages des 4 gammes, fiche produit avec personnalisation (étapes, suppléments, tailles), livraison, contact, pages de contenu, SEO (sitemap, robots, JSON-LD).
+- Panier, validation de commande (livraison par zone ou retrait), code promo, commande sans compte.
+- Suivi de commande par lien privé (statut actualisé automatiquement, **sans GPS**), reçu imprimable.
+- Comptes clients par téléphone et mot de passe ; les commandes passées sans compte sont rattachées à l'inscription.
+- Administration : tableau de bord (chiffres réels uniquement), commandes, écran cuisine, produits avec photo, gammes, zones de livraison, promotions, clients, utilisateurs et rôles, réglages.
+- Sécurité de base : prix et totaux recalculés côté serveur, commandes idempotentes (pas de doublon en cas de double clic), sessions en base, mots de passe Argon2, permissions par rôle, journal d'audit.
+
+Tests : `npm test` (24 tests unitaires et d'intégration) et `tests/e2e/parcours.cjs` (14 étapes de bout en bout, de la commande à la livraison).
+
+### Pas encore fait (phase 3)
+- **Paiements réels** MTN MoMo, Moov Money et carte via un prestataire (FedaPay ou KKiaPay) avec webhooks. Aujourd'hui : `PAYMENT_MODE=demo` (aucun argent ne circule) et paiement à la livraison. Un paiement peut être marqué « reçu » à la main dans l'admin avec sa référence de transaction.
+- Espace livreur, stocks et recettes, programmes et abonnements, fidélité, adresses enregistrées et favoris.
+- Réinitialisation du mot de passe par SMS : pour l'instant, c'est l'équipe qui le réinitialise depuis l'admin.
+- Photos réelles des produits (l'admin peut déjà les téléverser ; sinon une illustration de la gamme s'affiche).
+- CGV et politique de confidentialité : brouillons à faire relire par un juriste (Code du numérique, APDP).
+
+### Données d'exemple
+`npm run demo:add` crée 10 produits `exemple-*`, 3 zones « (exemple) » et le code `EXEMPLE10`. **Les prix, zones et frais sont fictifs.** Retirez-les avant l'ouverture avec `npm run demo:remove`, puis saisissez la vraie carte dans l'admin.
+
+## Installation
+
+Prérequis : Node.js 20 ou plus, PostgreSQL 14 ou plus.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env          # puis remplir les valeurs
+npm run db:migrate            # crée les tables
+npm run db:seed               # crée les 4 gammes et le compte super-admin
+npm run demo:add              # facultatif : données d'exemple
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Administration : `/admin`, avec le téléphone et le mot de passe définis dans `SEED_ADMIN_*`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Commandes utiles
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Commande | Rôle |
+|---|---|
+| `npm run build` / `npm run start` | Build et serveur de production |
+| `npm run typecheck` | Vérification TypeScript |
+| `npm test` | Tests unitaires et d'intégration (base PostgreSQL requise) |
+| `BASE_URL=… ADMIN_PHONE=… ADMIN_PASSWORD=… node tests/e2e/parcours.cjs` | Parcours de bout en bout (Playwright) contre un serveur lancé |
 
-## Learn More
+## Déploiement
 
-To learn more about Next.js, take a look at the following resources:
+1. Un serveur Node.js (VPS ou hébergeur Node) et une base PostgreSQL gérée.
+2. Renseigner les variables de `.env.example` dans l'hébergeur (jamais dans le code).
+3. `npm ci && npx prisma migrate deploy && npm run build && npm run start`.
+4. `UPLOAD_DIR` doit pointer vers un disque persistant (sinon les photos sont perdues à chaque redéploiement).
+5. HTTPS obligatoire (le cookie de session est `secure` en production).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Guide rapide pour le fondateur
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Produits** : Admin → Produits → Nouveau. Nom, gamme, prix en FCFA, photo, étapes de personnalisation (préréglages « Bowl », « Tailles »…). Les valeurs nutritionnelles ne s'affichent comme validées que si vous cochez la case.
+- **Rendre un produit indisponible** : bouton dans la liste des produits ; il disparaît du site sans être supprimé.
+- **Zones de livraison** : Admin → Zones (frais, minimum de commande, activation).
+- **Commandes** : Admin → Commandes ; la cuisine utilise l'écran Cuisine (en préparation → prête).
+- **Équipe** : Admin → Utilisateurs (rôles : admin, responsable cuisine, cuisine, gestion commandes, livreur).
+- **Réglages** : numéro WhatsApp, réseaux sociaux, paiement à la livraison, retrait sur place.
 
-## Deploy on Vercel
+## Structure
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+prisma/            schéma, migrations, seed
+scripts/           données d'exemple
+src/app/(site)/    pages publiques et espace client
+src/app/admin/     administration et cuisine
+src/actions/       actions serveur (commande, connexion, admin)
+src/lib/           logique métier (prix, commandes, statuts, permissions)
+src/components/    composants d'interface
+tests/             tests unitaires, intégration, e2e
+```

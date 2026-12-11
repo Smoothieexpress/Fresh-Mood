@@ -1,0 +1,351 @@
+// Fresh Mood — schéma de base de données (phase 2 : V1 fonctionnelle)
+// Les modules stocks/recettes, programmes et abonnements arrivent en phase 3.
+// Tous les montants sont en FCFA, en nombres entiers (pas de centimes).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Identité et droits ─────────────
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  KITCHEN_MANAGER
+  KITCHEN_STAFF
+  ORDER_MANAGER
+  COURIER
+  CUSTOMER
+}
+
+model User {
+  id               String    @id @default(cuid())
+  name             String
+  phone            String    @unique // format international : +229XXXXXXXXXX
+  email            String?   @unique
+  passwordHash     String
+  role             Role      @default(CUSTOMER)
+  isActive         Boolean   @default(true)
+  marketingConsent Boolean   @default(false)
+  consentAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  sessions  Session[]
+  addresses Address[]
+  orders    Order[]
+  favorites Favorite[]
+  auditLogs AuditLog[]
+  statusChanges OrderStatusHistory[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique // on ne stocke jamais le jeton en clair
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String // ex. "product.update", "order.status"
+  entity    String
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+// ───────────── Clients ─────────────
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label     String // Maison, Bureau…
+  district  String // quartier
+  city      String
+  landmark  String? // point de repère
+  details   String?
+  phone     String?
+  zoneId    String?
+  zone      DeliveryZone? @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Favorite {
+  userId    String
+  productId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, productId])
+}
+
+// ───────────── Catalogue ─────────────
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  tagline     String?
+  description String?
+  theme       String    @default("mint") // mint | dark | grape | sun : palette d'affichage
+  position    Int       @default(0)
+  isActive    Boolean   @default(true)
+  products    Product[]
+  promoCodes  PromoCode[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  price       Int // prix de base en FCFA
+  portion     String? // ex. "450 g", "50 cl"
+  prepMinutes Int?
+  ingredients String?
+  allergens   String[]
+  goals       String[] // ex. "proteine", "equilibre", "energie" (filtres)
+  imageUrl    String?
+  isAvailable Boolean  @default(true)
+  isArchived  Boolean  @default(false)
+  isFeatured  Boolean  @default(false)
+  isNew       Boolean  @default(false)
+  position    Int      @default(0)
+
+  // Valeurs nutritionnelles : affichées seulement si validées par l'admin
+  // (calculées depuis la fiche recette en phase 3).
+  calories           Int?
+  proteinG           Float?
+  carbsG             Float?
+  fatG               Float?
+  fiberG             Float?
+  nutritionValidated Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  optionGroups OptionGroup[]
+  favorites    Favorite[]
+  orderItems   OrderItem[]
+
+  @@index([categoryId, isArchived, isAvailable])
+}
+
+model OptionGroup {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name       String // Base, Protéine, Légumes, Taille…
+  position   Int      @default(0)
+  minSelect  Int      @default(0)
+  maxSelect  Int      @default(1)
+  options    Option[]
+}
+
+model Option {
+  id          String      @id @default(cuid())
+  groupId     String
+  group       OptionGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name        String
+  priceDelta  Int         @default(0) // supplément en FCFA
+  isAvailable Boolean     @default(true)
+  position    Int         @default(0)
+}
+
+// ───────────── Livraison ─────────────
+
+model DeliveryZone {
+  id        String    @id @default(cuid())
+  name      String
+  city      String
+  fee       Int // frais de livraison FCFA
+  minOrder  Int       @default(0) // minimum de commande (hors livraison)
+  isActive  Boolean   @default(true)
+  position  Int       @default(0)
+  addresses Address[]
+  orders    Order[]
+}
+
+// ───────────── Commandes et paiements ─────────────
+
+enum OrderStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  PAYMENT_PENDING
+  PREPARING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum FulfillmentType {
+  DELIVERY
+  PICKUP
+}
+
+enum PaymentMethod {
+  MTN_MOMO
+  MOOV_MONEY
+  CARD
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+model Order {
+  id             String          @id @default(cuid())
+  code           String          @unique // FM-XXXXXX, montré au client
+  trackingToken  String          @unique // lien de suivi sans compte
+  idempotencyKey String          @unique // empêche les doubles commandes
+  userId         String?
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName   String
+  customerPhone  String
+  fulfillment    FulfillmentType
+  zoneId         String?
+  zone           DeliveryZone?   @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  zoneName       String?
+  addressText    String?
+  landmark       String?
+  note           String?
+  subtotal       Int
+  discount       Int             @default(0)
+  deliveryFee    Int             @default(0)
+  total          Int
+  promoCode      String?
+  promoCodeId    String?
+  promo          PromoCode?      @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
+  paymentMethod  PaymentMethod
+  status         OrderStatus     @default(PENDING_CONFIRMATION)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  items    OrderItem[]
+  payments Payment[]
+  history  OrderStatusHistory[]
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+model OrderItem {
+  id          String            @id @default(cuid())
+  orderId     String
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String // copie au moment de la commande
+  basePrice   Int
+  unitPrice   Int // base + suppléments
+  quantity    Int
+  lineTotal   Int
+  note        String?
+  options     OrderItemOption[]
+}
+
+model OrderItemOption {
+  id          String    @id @default(cuid())
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  groupName   String
+  optionName  String
+  priceDelta  Int
+}
+
+model OrderStatusHistory {
+  id          String      @id @default(cuid())
+  orderId     String
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status      OrderStatus
+  note        String?
+  changedById String?
+  changedBy   User?       @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now())
+
+  @@index([orderId])
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method      PaymentMethod
+  provider    String // "demo", "cash", plus tard "fedapay" / "kkiapay"
+  status      PaymentStatus @default(PENDING)
+  amount      Int
+  reference   String        @unique // référence interne
+  providerRef String? // référence du prestataire (transaction)
+  rawEvent    Json? // dernière notification reçue du prestataire
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([orderId])
+}
+
+// ───────────── Marketing ─────────────
+
+enum PromoType {
+  PERCENT
+  FIXED
+}
+
+model PromoCode {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  type           PromoType
+  value          Int // pourcentage (1–100) ou montant FCFA
+  minOrder       Int       @default(0)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  maxUses        Int?
+  usedCount      Int       @default(0)
+  firstOrderOnly Boolean   @default(false)
+  categoryId     String? // limite la réduction à une gamme
+  category       Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  orders         Order[]
+}
+
+// Réglages modifiables par l'admin (WhatsApp, paiement à la livraison…)
+model Setting {
+  key   String @id
+  value String
+}
+
+// Inscriptions à la newsletter (consentement explicite, révocable)
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  contact   String   @unique // email ou numéro WhatsApp normalisé
+  consentAt DateTime @default(now())
+  unsubscribedAt DateTime?
+}

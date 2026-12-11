@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
+// Choix : modèle de cache « classique » (sans cacheComponents) pour la V1.
+// Plus simple à maintenir et à reprendre ; migration possible plus tard.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {
@@ -12,6 +11,8 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  images: { formats: ["image/avif", "image/webp"] },
+  poweredByHeader: false,
 };
 
 export default nextConfig;
