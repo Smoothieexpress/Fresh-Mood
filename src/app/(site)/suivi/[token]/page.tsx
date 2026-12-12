@@ -6,11 +6,14 @@ import { fcfa, formatDateTime } from "@/lib/format";
 import { PAYMENT_LABELS, STATUS_LABELS, trackingSteps } from "@/lib/order-status";
 import { getSettings, paymentMode } from "@/lib/settings";
 import { getOrderByToken } from "@/lib/tracking";
+import { KkiapayButton } from "@/components/KkiapayButton";
+import { kkiapayConfig } from "@/lib/kkiapay";
 
 export const metadata: Metadata = { title: "Suivi de commande", robots: { index: false } };
 
-export default async function TrackingPage({ params }: PageProps<"/suivi/[token]">) {
+export default async function TrackingPage({ params, searchParams }: PageProps<"/suivi/[token]">) {
   const { token } = await params;
+  const autoPay = (await searchParams).payer === "1";
   const [order, settings] = await Promise.all([getOrderByToken(token), getSettings()]);
   if (!order) notFound();
 
@@ -19,6 +22,8 @@ export default async function TrackingPage({ params }: PageProps<"/suivi/[token]
   const currentIndex = steps.findIndex((s) => s === order.status);
   const final = ["DELIVERED", "CANCELLED", "REFUNDED"].includes(order.status);
   const payment = order.payments[0];
+  const kk = kkiapayConfig();
+  const payNow = order.status === "PAYMENT_PENDING" && paymentMode() === "live" && kk && payment?.provider === "kkiapay" && payment.status === "PENDING" ? payment : null;
   const whenOf = (s: string) => order.history.find((h) => h.status === s)?.createdAt;
 
   return (
@@ -33,6 +38,16 @@ export default async function TrackingPage({ params }: PageProps<"/suivi/[token]
           {!final && " Cette page se met à jour toute seule."}
         </p>
       </div>
+
+      {payNow && kk && (
+        <div className="mt-4 rounded-3xl border border-mint-100 bg-white p-5">
+          <p className="mb-3 font-bold">Montant à payer : {fcfa(payNow.amount)}</p>
+          <KkiapayButton
+            token={token} amount={payNow.amount} publicKey={kk.publicKey} sandbox={kk.sandbox} reference={payNow.reference}
+            phone={order.customerPhone} name={order.customerName} method={order.paymentMethod === "CARD" ? "card" : "momo"} autoOpen={autoPay}
+          />
+        </div>
+      )}
 
       {order.status === "PAYMENT_PENDING" && paymentMode() === "demo" && (
         <p className="mt-4 rounded-2xl border border-grape-300 bg-grape-100 p-4 text-sm text-grape-800">

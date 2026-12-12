@@ -24,8 +24,14 @@ Next.js 16 (App Router), PostgreSQL et Prisma 7, Tailwind CSS 4.
 
 Tests : `npm test` (33 tests unitaires et d'intégration), `tests/e2e/parcours.cjs` (14 étapes) et `tests/e2e/phase3.cjs` (13 étapes : formule, stock, livreur, favoris, adresse, abonnement, fidélité, assistant, mot de passe oublié). L'assistant a été testé contre une fausse API locale (`ANTHROPIC_BASE_URL`) : le vrai modèle n'a pas encore été appelé.
 
+### Paiement en ligne KKiaPay (construit, testé contre une fausse API)
+- Le client choisit MTN, Moov ou carte, valide, puis la fenêtre officielle KKiaPay s'ouvre sur sa page de suivi (bouton « Payer maintenant » si elle a été fermée).
+- Après paiement, **le serveur vérifie la transaction auprès de KKiaPay** avec les clés privée et secrète (`/api/v1/transactions/status`, endpoint du SDK officiel) : statut `SUCCESS`, montant exact, transaction utilisable une seule fois. La commande passe alors « en attente de confirmation » et un SMS est envoyé.
+- Client débité mais page fermée trop tôt : dans la fiche commande, saisir l'ID de transaction KKiaPay → « Vérifier chez KKiaPay » (jamais de validation à l'aveugle).
+- Activation : variables `KKIAPAY_PUBLIC_KEY`, `KKIAPAY_PRIVATE_KEY`, `KKIAPAY_SECRET_KEY`, `KKIAPAY_SANDBOX` puis `PAYMENT_MODE=live`. Sans elles, le site reste en mode démonstration.
+- Non fait : webhook KKiaPay (documentation inaccessible depuis l'environnement de développement) et paiement en ligne des abonnements.
+
 ### Pas encore fait
-- **Paiements réels** MTN MoMo, Moov Money et carte via un prestataire (FedaPay ou KKiaPay) avec webhooks. Aujourd'hui : `PAYMENT_MODE=demo` (aucun argent ne circule) et paiement à la livraison. Un paiement peut être marqué « reçu » à la main dans l'admin avec sa référence de transaction.
 - Fournisseur SMS à choisir et configurer.
 - Photos réelles des produits (l'admin peut déjà les téléverser ; sinon une illustration de la gamme s'affiche).
 - CGV et politique de confidentialité : brouillons à faire relire par un juriste (Code du numérique, APDP).

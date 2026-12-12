@@ -40,8 +40,10 @@ export async function getSettings(): Promise<Settings> {
   return out;
 }
 
+/** « live » seulement si PAYMENT_MODE=live ET les trois clés KKiaPay sont présentes. */
 export function paymentMode(): "demo" | "live" {
-  return process.env.PAYMENT_MODE === "live" ? "live" : "demo";
+  const keys = process.env.KKIAPAY_PUBLIC_KEY && process.env.KKIAPAY_PRIVATE_KEY && process.env.KKIAPAY_SECRET_KEY;
+  return process.env.PAYMENT_MODE === "live" && keys ? "live" : "demo";
 }
 
 export function intSetting(settings: Settings, key: SettingKey, fallback = 0): number {

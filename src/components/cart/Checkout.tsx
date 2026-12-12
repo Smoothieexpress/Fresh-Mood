@@ -94,7 +94,7 @@ export function Checkout(props: {
       });
       if (r.ok) {
         clear();
-        router.push(`/suivi/${r.trackingToken}`);
+        router.push(`/suivi/${r.trackingToken}${method !== "CASH_ON_DELIVERY" && props.paymentMode === "live" ? "?payer=1" : ""}`);
       } else {
         setErrors(r.errors);
         window.scrollTo({ top: 0, behavior: "smooth" });

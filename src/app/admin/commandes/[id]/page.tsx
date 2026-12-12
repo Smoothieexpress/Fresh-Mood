@@ -121,9 +121,9 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
             {pendingPayment && can(user.role, "orders.manage") && (
               <form action={markPaymentReceivedAction} className="mt-3 flex flex-col gap-2 rounded-xl bg-mint-50 p-3">
                 <input type="hidden" name="orderId" value={order.id} />
-                <label className="text-sm font-semibold" htmlFor="providerRef">Paiement reçu manuellement ? Référence de transaction</label>
+                <label className="text-sm font-semibold" htmlFor="providerRef">{pendingPayment.provider === "kkiapay" ? "Client débité mais commande non payée ? ID de transaction KKiaPay (vérifié auprès de KKiaPay)" : "Paiement reçu manuellement ? Référence de transaction"}</label>
                 <input id="providerRef" name="providerRef" required className="h-10 rounded-lg border border-mint-200 px-3 text-sm" placeholder="ID de transaction MoMo / Moov" />
-                <button className="rounded-lg bg-ink px-3 py-2 text-sm font-bold text-white">Enregistrer le paiement</button>
+                <button className="rounded-lg bg-ink px-3 py-2 text-sm font-bold text-white">{pendingPayment.provider === "kkiapay" ? "Vérifier chez KKiaPay" : "Enregistrer le paiement"}</button>
                 <p className="text-xs text-muted">À utiliser uniquement après vérification sur ton compte marchand.</p>
               </form>
             )}

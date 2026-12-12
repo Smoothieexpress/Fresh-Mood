@@ -1,5 +1,7 @@
 "use server";
 
+import { confirmKkiapayPayment } from "@/lib/payments";
+
 import { isAllowedImageUrl } from "@/lib/uploads";
 
 import { revalidatePath } from "next/cache";
@@ -44,6 +46,13 @@ export async function markPaymentReceivedAction(form: FormData) {
   if (!order) redirect("/admin/commandes");
   const pending = order.payments.find((p) => p.status === "PENDING");
   if (!pending) redirect(`/admin/commandes/${orderId}`);
+  if (pending.provider === "kkiapay") {
+    // Paiement en ligne : jamais validé à la main, toujours vérifié auprès de KKiaPay.
+    const r = await confirmKkiapayPayment(orderId, providerRef.data, user.id);
+    await audit(user.id, "payment.kkiapay_check", "order", orderId, { transactionId: providerRef.data, ok: r.ok });
+    revalidatePath("/admin", "layout");
+    redirect(`/admin/commandes/${orderId}${r.ok ? "" : `?erreur=${encodeURIComponent(r.error)}`}`);
+  }
   await db.payment.update({
     where: { id: pending.id },
     data: { status: "SUCCEEDED", providerRef: providerRef.data, rawEvent: { manual: true, by: user.id, at: new Date().toISOString() } },

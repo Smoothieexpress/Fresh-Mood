@@ -3,7 +3,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { db } from "./db";
 import { priceCart, type CartLineInput, type PricingProduct } from "./pricing";
 import { allowedNextStatuses } from "./order-status";
-import { getSettings, loyaltyConfig } from "./settings";
+import { getSettings, loyaltyConfig, paymentMode } from "./settings";
 import { loyaltyEarned } from "./pricing";
 import { onOrderPlaced, onStatusChanged } from "./notifications";
 import { deductStock } from "./stock";
@@ -206,7 +206,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
           payments: {
             create: {
               method: input.paymentMethod,
-              provider: isCash ? "cash" : "demo",
+              provider: isCash ? "cash" : paymentMode() === "live" ? "kkiapay" : "demo",
               amount: quote.total,
               reference: `PAY-${randomBytes(8).toString("hex").toUpperCase()}`,
             },
