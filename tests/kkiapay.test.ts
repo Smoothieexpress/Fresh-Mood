@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { verifyKkiapayTransaction } from "@/lib/kkiapay";
+import { diagnoseKkiapayKeys, verifyKkiapayTransaction } from "@/lib/kkiapay";
 
 function mockApi(body: Record<string, unknown>, status = 200) {
   const fn = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
@@ -50,5 +50,27 @@ describe("vérification KKiaPay côté serveur", () => {
     const fn = mockApi({ status: "SUCCESS", amount: 1 });
     expect((await verifyKkiapayTransaction("t", 1)).ok).toBe(false);
     expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("ignore les espaces collés avec les clés", async () => {
+    process.env.KKIAPAY_PUBLIC_KEY = "  pub\n";
+    const fn = mockApi({ status: "SUCCESS", amount: 100 });
+    await verifyKkiapayTransaction("tx", 100);
+    expect((fn.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({ "x-api-key": "pub" });
+  });
+
+  it("diagnostic : teste les modes test et réel sans exposer les clés privées", async () => {
+    process.env.KKIAPAY_PUBLIC_KEY = "abcd1234567890wxyz";
+    const fn = vi.fn(async (url: string) =>
+      url.includes("sandbox") ? new Response('{"message":"transaction not found"}', { status: 404 }) : new Response('{"message":"unauthorized"}', { status: 401 }));
+    vi.stubGlobal("fetch", fn);
+    const d = await diagnoseKkiapayKeys();
+    expect(d.publicKeyHint).toBe("abcd…wxyz (18 caractères)");
+    expect(d.checks).toEqual([
+      expect.objectContaining({ mode: "test", accepted: true, httpStatus: 404 }),
+      expect.objectContaining({ mode: "réel", accepted: false, httpStatus: 401 }),
+    ]);
+    expect(JSON.stringify(d)).not.toContain("priv");
+    expect(JSON.stringify(d)).not.toContain("sec");
   });
 });
