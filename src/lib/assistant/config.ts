@@ -5,7 +5,7 @@ export function assistantConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
-/** Modèle utilisé (modifiable sans toucher au code via ASSISTANT_MODEL). */
+/** Modèle utilisé : Haiku (le moins cher) par défaut, modifiable via ASSISTANT_MODEL sans toucher au code. */
 export function assistantModel(): string {
-  return process.env.ASSISTANT_MODEL || "claude-opus-5-5";
+  return process.env.ASSISTANT_MODEL || "claude-haiku-5-5";
 }

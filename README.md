@@ -78,7 +78,7 @@ Hors Vercel (VPS) : `npm ci && npx prisma migrate deploy && npm run build && npm
 - **Commandes** : Admin → Commandes ; la cuisine utilise l'écran Cuisine (en préparation → prête).
 - **Équipe** : Admin → Utilisateurs (rôles : admin, responsable cuisine, cuisine, gestion commandes, livreur).
 - **Réglages** : numéro WhatsApp, réseaux sociaux, paiement à la livraison, retrait sur place, SMS, fidélité, assistant IA (quotas et notes libres que l'assistant lit : horaires, nouveautés, ruptures…).
-- **Assistant IA** : créer une clé sur console.anthropic.com, l'ajouter dans Vercel (`ANTHROPIC_API_KEY`, sensible), redéployer. Le modèle par défaut est `claude-opus-5-5` (le plus capable) ; pour réduire fortement le coût, mettre `ASSISTANT_MODEL=claude-haiku-5-5`. Fixer aussi une limite de dépense mensuelle dans la console Anthropic.
+- **Assistant IA** : créer une clé sur console.anthropic.com, l'ajouter dans Vercel (`ANTHROPIC_API_KEY`, sensible), redéployer. Le modèle par défaut est `claude-haiku-5-5`, le moins cher (moins de 0,001 $ par question environ) ; pour des réponses plus fines, mettre `ASSISTANT_MODEL=claude-sonnet-5-5` ou `claude-opus-5-5`. La clé API se paie à part, sur console.anthropic.com : elle n'est pas incluse dans un abonnement Claude. Fixer aussi une limite de dépense mensuelle dans la console Anthropic.
 - **Abonnements** : Admin → Abonnements → Formules pour créer les offres ; activer chaque abonnement après réception du paiement ; cocher les livraisons du jour.
 - **Livreurs** : créer un utilisateur au rôle « Livreur », lui donner le lien d'accès secret ; il ne voit que ses livraisons.
 
