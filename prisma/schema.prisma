@@ -1,5 +1,5 @@
 // Fresh Mood — schéma de base de données (phase 2 : V1 fonctionnelle)
-// Les modules stocks/recettes, programmes et abonnements arrivent en phase 3.
+// Phase 3 : stocks/recettes, abonnements, fidélité, notifications, livreur, assistant IA.
 // Tous les montants sont en FCFA, en nombres entiers (pas de centimes).
 
 generator client {
@@ -38,10 +38,19 @@ model User {
 
   sessions  Session[]
   addresses Address[]
-  orders    Order[]
+  orders    Order[]  @relation("CustomerOrders")
   favorites Favorite[]
   auditLogs AuditLog[]
   statusChanges OrderStatusHistory[]
+
+  loyaltyPoints        Int                  @default(0)
+  loyaltyTransactions  LoyaltyTransaction[]
+  deliveries           Order[]              @relation("CourierOrders")
+  notifications        Notification[]
+  resetCodes           PasswordResetCode[]
+  subscriptions        Subscription[]
+  stockMovements       StockMovement[]
+  assistantChats       AssistantConversation[]
 }
 
 model Session {
@@ -111,6 +120,7 @@ model Category {
   isActive    Boolean   @default(true)
   products    Product[]
   promoCodes  PromoCode[]
+  plans       SubscriptionPlan[]
 }
 
 model Product {
@@ -148,6 +158,7 @@ model Product {
   optionGroups OptionGroup[]
   favorites    Favorite[]
   orderItems   OrderItem[]
+  recipe       RecipeLine[]
 
   @@index([categoryId, isArchived, isAvailable])
 }
@@ -185,6 +196,7 @@ model DeliveryZone {
   position  Int       @default(0)
   addresses Address[]
   orders    Order[]
+  subscriptions Subscription[]
 }
 
 // ───────────── Commandes et paiements ─────────────
@@ -227,7 +239,7 @@ model Order {
   trackingToken  String          @unique // lien de suivi sans compte
   idempotencyKey String          @unique // empêche les doubles commandes
   userId         String?
-  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user           User?           @relation("CustomerOrders", fields: [userId], references: [id], onDelete: SetNull)
   customerName   String
   customerPhone  String
   fulfillment    FulfillmentType
@@ -249,12 +261,27 @@ model Order {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
+  // Fidélité : points utilisés et réduction correspondante (calculée côté serveur)
+  loyaltyPointsUsed Int @default(0)
+  loyaltyDiscount   Int @default(0)
+  loyaltyAwarded    Boolean @default(false)
+  // Livreur affecté
+  courierId   String?
+  courier     User?     @relation("CourierOrders", fields: [courierId], references: [id], onDelete: SetNull)
+  assignedAt  DateTime?
+  deliveredAt DateTime?
+  // Stocks : déduits une seule fois au passage en préparation
+  stockDeducted Boolean @default(false)
+
   items    OrderItem[]
   payments Payment[]
   history  OrderStatusHistory[]
+  notifications Notification[]
+  stockMovements StockMovement[]
 
   @@index([status, createdAt])
   @@index([userId])
+  @@index([courierId, status])
 }
 
 model OrderItem {
@@ -348,4 +375,209 @@ model NewsletterSubscriber {
   contact   String   @unique // email ou numéro WhatsApp normalisé
   consentAt DateTime @default(now())
   unsubscribedAt DateTime?
+}
+
+// ───────────── Fidélité ─────────────
+
+model LoyaltyTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points    Int // positif : gagnés ; négatif : utilisés ou retirés
+  reason    String // "order.earned", "order.used", "order.refund", "admin.adjust"
+  orderId   String?
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ───────────── Notifications (SMS) ─────────────
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED // aucun fournisseur configuré : message seulement journalisé
+}
+
+model Notification {
+  id          String             @id @default(cuid())
+  userId      String?
+  user        User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orderId     String?
+  order       Order?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  channel     String             @default("sms")
+  to          String
+  template    String // "order.confirmed", "password.reset"…
+  body        String
+  status      NotificationStatus @default(QUEUED)
+  provider    String?
+  providerRef String?
+  error       String?
+  createdAt   DateTime           @default(now())
+  sentAt      DateTime?
+
+  @@index([createdAt])
+  @@index([orderId])
+}
+
+// Code à 6 chiffres envoyé par SMS pour réinitialiser le mot de passe
+model PasswordResetCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ───────────── Stocks et recettes ─────────────
+
+model Ingredient {
+  id             String        @id @default(cuid())
+  name           String        @unique
+  unit           String // g, ml, pièce
+  stock          Float         @default(0)
+  alertThreshold Float         @default(0)
+  costPerUnit    Float         @default(0) // FCFA par unité (ex. par gramme)
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  recipeLines    RecipeLine[]
+  movements      StockMovement[]
+}
+
+model RecipeLine {
+  id           String     @id @default(cuid())
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  quantity     Float // quantité pour une portion de base
+
+  @@unique([productId, ingredientId])
+}
+
+model StockMovement {
+  id           String     @id @default(cuid())
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  delta        Float
+  reason       String // "purchase", "order", "adjust", "waste"
+  orderId      String?
+  order        Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  userId       String?
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  note         String?
+  createdAt    DateTime   @default(now())
+
+  @@index([ingredientId, createdAt])
+}
+
+// ───────────── Programmes et abonnements ─────────────
+
+model SubscriptionPlan {
+  id           String         @id @default(cuid())
+  slug         String         @unique
+  name         String
+  description  String?
+  categoryId   String?
+  category     Category?      @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  mealsPerDay  Int            @default(1)
+  daysPerWeek  Int            @default(5)
+  weeks        Int            @default(1)
+  price        Int // prix total de la formule en FCFA (livraison incluse)
+  isActive     Boolean        @default(true)
+  position     Int            @default(0)
+  createdAt    DateTime       @default(now())
+  subscriptions Subscription[]
+}
+
+enum SubscriptionStatus {
+  PENDING_PAYMENT
+  ACTIVE
+  PAUSED
+  CANCELLED
+  COMPLETED
+}
+
+model Subscription {
+  id           String             @id @default(cuid())
+  code         String             @unique // AB-XXXXXX
+  userId       String
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId       String
+  plan         SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+  planName     String
+  status       SubscriptionStatus @default(PENDING_PAYMENT)
+  startDate    DateTime
+  weekdays     Int[] // 1 = lundi … 7 = dimanche
+  slot         String // "midi", "soir"
+  zoneId       String?
+  zone         DeliveryZone?      @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  addressText  String
+  landmark     String?
+  note         String?
+  price        Int
+  totalDeliveries Int             @default(0) // nombre de livraisons dues (figé à la souscription)
+  pausedAt     DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  deliveries   SubscriptionDelivery[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+enum SubscriptionDeliveryStatus {
+  SCHEDULED
+  DELIVERED
+  SKIPPED
+}
+
+model SubscriptionDelivery {
+  id             String                     @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription               @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  date           DateTime // jour de livraison (00:00 heure du Bénin)
+  status         SubscriptionDeliveryStatus @default(SCHEDULED)
+  updatedAt      DateTime                   @updatedAt
+
+  @@unique([subscriptionId, date])
+  @@index([date, status])
+}
+
+// ───────────── Assistant IA ─────────────
+
+model AssistantConversation {
+  id        String             @id @default(cuid())
+  userId    String?
+  user      User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  visitorId String? // visiteur non connecté (cookie)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  messages  AssistantMessage[]
+
+  @@index([userId])
+  @@index([visitorId])
+}
+
+model AssistantMessage {
+  id             String                @id @default(cuid())
+  conversationId String
+  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant"
+  text           String
+  inputTokens    Int                   @default(0)
+  outputTokens   Int                   @default(0)
+  cachedTokens   Int                   @default(0)
+  createdAt      DateTime              @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([createdAt])
 }

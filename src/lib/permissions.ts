@@ -13,20 +13,26 @@ export type Permission =
   | "customers.view"
   | "users.manage"
   | "settings.manage"
-  | "deliveries.own";
+  | "deliveries.own"
+  | "deliveries.assign"
+  | "stock.manage"
+  | "subscriptions.manage"
+  | "notifications.view"
+  | "assistant.view";
 
 const ALL: Permission[] = [
   "dashboard.view", "orders.view", "orders.manage", "kitchen.view", "kitchen.update",
   "catalog.manage", "zones.manage", "promos.manage", "customers.view", "users.manage",
-  "settings.manage", "deliveries.own",
+  "settings.manage", "deliveries.own", "deliveries.assign", "stock.manage", "subscriptions.manage",
+  "notifications.view", "assistant.view",
 ];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   SUPER_ADMIN: ALL,
   ADMIN: ALL.filter((p) => p !== "users.manage"),
-  KITCHEN_MANAGER: ["kitchen.view", "kitchen.update", "orders.view", "catalog.manage"],
+  KITCHEN_MANAGER: ["kitchen.view", "kitchen.update", "orders.view", "catalog.manage", "stock.manage"],
   KITCHEN_STAFF: ["kitchen.view", "kitchen.update"],
-  ORDER_MANAGER: ["dashboard.view", "orders.view", "orders.manage", "kitchen.view", "customers.view"],
+  ORDER_MANAGER: ["dashboard.view", "orders.view", "orders.manage", "kitchen.view", "customers.view", "deliveries.assign", "subscriptions.manage", "notifications.view"],
   COURIER: ["deliveries.own"],
   CUSTOMER: [],
 };

@@ -24,6 +24,9 @@ export function Checkout(props: {
   pickupAddress: string;
   paymentMode: "demo" | "live";
   defaults: { name: string; phone: string };
+  loggedIn?: boolean;
+  addresses?: { id: string; label: string; details: string; landmark: string; zoneId: string | null }[];
+  loyalty?: { balance: number; minRedeem: number; pointValue: number } | null;
 }) {
   const { lines, ready, clear } = useCart();
   const router = useRouter();
@@ -33,6 +36,13 @@ export function Checkout(props: {
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
   const [method, setMethod] = useState<Method>(props.cashOnDelivery ? "CASH_ON_DELIVERY" : "MTN_MOMO");
   const [quote, setQuote] = useState<QuoteView | null>(null);
+  const [usePoints, setUsePoints] = useState(false);
+  const saved = props.addresses ?? [];
+  const [addressId, setAddressId] = useState<string>(saved[0]?.id ?? "");
+  const current = saved.find((a) => a.id === addressId);
+  useEffect(() => {
+    if (current?.zoneId && props.zones.some((z) => z.id === current.zoneId)) setZoneId(current.zoneId);
+  }, [current?.zoneId, props.zones]);
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const idempotencyKey = useRef<string>("");
@@ -45,8 +55,9 @@ export function Checkout(props: {
       fulfillment,
       zoneId: fulfillment === "DELIVERY" ? zoneId || null : null,
       promoCode: appliedPromo,
+      usePoints,
     }),
-    [lines, fulfillment, zoneId, appliedPromo],
+    [lines, fulfillment, zoneId, appliedPromo, usePoints],
   );
 
   useEffect(() => {
@@ -79,6 +90,7 @@ export function Checkout(props: {
         landmark: fulfillment === "DELIVERY" ? String(form.get("landmark") ?? "") : null,
         note: String(form.get("note") ?? "") || null,
         paymentMethod: method,
+        saveAddressLabel: fulfillment === "DELIVERY" && form.get("saveAddress") ? String(form.get("saveLabel") || "Mon adresse") : null,
       });
       if (r.ok) {
         clear();
@@ -130,8 +142,23 @@ export function Checkout(props: {
                     ))}
                   </select>
                 </label>
-                <Field label="Adresse (quartier, rue, maison…)" name="address" required autoComplete="street-address" />
-                <Field label="Point de repère" name="landmark" placeholder="Ex. : face à la pharmacie, portail bleu" />
+                {saved.length > 0 && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className="font-semibold">Mes adresses</span>
+                    <select value={addressId} onChange={(e) => setAddressId(e.target.value)} className="h-12 w-full min-w-0 rounded-xl border border-mint-200 bg-white px-3 text-base">
+                      {saved.map((a) => <option key={a.id} value={a.id}>{a.label} · {a.details}</option>)}
+                      <option value="">Nouvelle adresse…</option>
+                    </select>
+                  </label>
+                )}
+                <Field key={`a-${addressId}`} label="Adresse (quartier, rue, maison…)" name="address" required autoComplete="street-address" defaultValue={current?.details ?? ""} />
+                <Field key={`l-${addressId}`} label="Point de repère" name="landmark" placeholder="Ex. : face à la pharmacie, portail bleu" defaultValue={current?.landmark ?? ""} />
+                {props.loggedIn && !current && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-xl bg-mint-50 p-3">
+                    <label className="flex items-center gap-2 font-semibold"><input type="checkbox" name="saveAddress" defaultChecked className="h-4 w-4 accent-mint-700" /> Enregistrer cette adresse</label>
+                    <input name="saveLabel" maxLength={40} placeholder="Nom : Maison, Bureau…" className="h-10 min-w-0 flex-1 rounded-lg border border-mint-200 bg-white px-3" />
+                  </div>
+                )}
               </>
             )
           ) : (
@@ -179,11 +206,21 @@ export function Checkout(props: {
           <input id="promo" value={promo} onChange={(e) => setPromo(e.target.value.toUpperCase())} placeholder="Code promo" className="h-11 min-w-0 flex-1 rounded-xl border border-mint-200 bg-white px-3 uppercase" />
           <button type="button" onClick={() => setAppliedPromo(promo.trim() || null)} className="h-11 rounded-xl bg-grape-500 px-4 font-bold text-white hover:bg-grape-700">Appliquer</button>
         </div>
+        {props.loyalty && (
+          <label className={`flex items-start gap-3 rounded-xl p-3 ${props.loyalty.balance >= props.loyalty.minRedeem ? "bg-sun-100" : "bg-white/60 text-muted"}`}>
+            <input type="checkbox" checked={usePoints} disabled={props.loyalty.balance < props.loyalty.minRedeem} onChange={(e) => setUsePoints(e.target.checked)} className="mt-1 h-4 w-4 accent-mint-700" />
+            <span className="text-sm">
+              <strong>Utiliser mes points</strong> ({props.loyalty.balance} pts = {fcfa(props.loyalty.balance * props.loyalty.pointValue)})
+              {props.loyalty.balance < props.loyalty.minRedeem && <span className="block">Utilisables dès {props.loyalty.minRedeem} points.</span>}
+            </span>
+          </label>
+        )}
         {quote?.ok && quote.warnings.map((w) => <p key={w} className="text-sm font-semibold text-grape-800">{w}</p>)}
         {quote?.ok ? (
           <dl className="flex flex-col gap-1.5 border-t border-mint-200 pt-3">
             <Row label="Sous-total" value={fcfa(quote.subtotal)} />
             {quote.discount > 0 && <Row label={`Réduction (${quote.promoApplied})`} value={`− ${fcfa(quote.discount)}`} />}
+            {quote.loyaltyDiscount > 0 && <Row label={`Points fidélité (${quote.loyaltyPointsUsed} pts)`} value={`− ${fcfa(quote.loyaltyDiscount)}`} />}
             {fulfillment === "DELIVERY" && <Row label="Livraison" value={fcfa(quote.deliveryFee)} />}
             <div className="mt-1 flex justify-between text-xl font-extrabold"><dt>Total</dt><dd>{fcfa(quote.total)}</dd></div>
           </dl>

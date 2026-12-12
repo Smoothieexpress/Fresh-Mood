@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { slugify } from "@/lib/format";
 import { changeOrderStatus } from "@/lib/orders";
 import { normalizePhone } from "@/lib/phone";
-import { SETTING_DEFAULTS, type SettingKey } from "@/lib/settings";
+import { BOOLEAN_SETTINGS, INTEGER_SETTINGS, SETTING_DEFAULTS, type SettingKey } from "@/lib/settings";
 import type { OrderStatus, Role } from "@/generated/prisma/enums";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
@@ -299,9 +299,14 @@ export async function saveSettingsAction(_prev: FormState, form: FormData): Prom
   const user = await requirePermission("settings.manage");
   const values: Partial<Record<SettingKey, string>> = {};
   for (const key of Object.keys(SETTING_DEFAULTS) as SettingKey[]) {
-    if (key === "cashOnDelivery" || key === "pickupEnabled") values[key] = form.get(key) === "on" ? "true" : "false";
-    else values[key] = String(form.get(key) ?? "").trim().slice(0, 300);
+    if ((BOOLEAN_SETTINGS as readonly string[]).includes(key)) values[key] = form.get(key) === "on" ? "true" : "false";
+    else if ((INTEGER_SETTINGS as readonly string[]).includes(key)) {
+      const raw = String(form.get(key) ?? "").trim();
+      if (!/^\d{1,6}$/.test(raw)) return { error: "Les valeurs de fidélité et de l'assistant doivent être des nombres entiers positifs." };
+      values[key] = String(Number(raw));
+    } else values[key] = String(form.get(key) ?? "").trim().slice(0, key === "assistantNotes" ? 3000 : 300);
   }
+  if (Number(values.loyaltyMaxPercent) > 100) return { error: "La part maximale payable en points ne peut pas dépasser 100 %." };
   const wa = values.whatsappNumber?.replace(/\D/g, "") ?? "";
   if (wa && !/^\d{8,15}$/.test(wa)) return { error: "Numéro WhatsApp : chiffres uniquement, avec l'indicatif (ex. 22901XXXXXXXX)." };
   values.whatsappNumber = wa;

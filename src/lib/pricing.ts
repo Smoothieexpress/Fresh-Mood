@@ -75,6 +75,8 @@ export type Quote = {
   lines: PricedLine[];
   subtotal: number;
   discount: number;
+  loyaltyDiscount: number;
+  loyaltyPointsUsed: number;
   deliveryFee: number;
   total: number;
   promo: PricingPromo | null;
@@ -96,6 +98,8 @@ export function priceCart(params: {
   promo: PricingPromo | null;
   isFirstOrder: boolean;
   now?: Date;
+  /** Points de fidélité : solde du client et règles ; `use` = le client veut les utiliser. */
+  loyalty?: { use: boolean; balance: number; pointValue: number; minRedeem: number; maxPercent: number } | null;
 }): QuoteResult {
   const { lines, products, fulfillment, zone, isFirstOrder } = params;
   const now = params.now ?? new Date();
@@ -218,12 +222,54 @@ export function priceCart(params: {
     }
   }
 
-  const total = subtotal - discount + deliveryFee;
+  // Fidélité : appliquée après le code promo, jamais sur les frais de livraison.
+  let loyaltyDiscount = 0;
+  let loyaltyPointsUsed = 0;
+  if (params.loyalty?.use) {
+    const r = loyaltyRedemption({ base: subtotal - discount, ...params.loyalty });
+    if (r.points === 0 && params.loyalty.balance < params.loyalty.minRedeem) {
+      warnings.push(`Il faut au moins ${params.loyalty.minRedeem} points pour les utiliser.`);
+    }
+    loyaltyDiscount = r.discount;
+    loyaltyPointsUsed = r.points;
+  }
+
+  const total = subtotal - discount - loyaltyDiscount + deliveryFee;
   return {
     ok: true,
     warnings,
-    quote: { lines: priced, subtotal, discount, deliveryFee, total, promo, zone: fulfillment === "DELIVERY" ? zone : null },
+    quote: {
+      lines: priced,
+      subtotal,
+      discount,
+      loyaltyDiscount,
+      loyaltyPointsUsed,
+      deliveryFee,
+      total,
+      promo,
+      zone: fulfillment === "DELIVERY" ? zone : null,
+    },
   };
+}
+
+/**
+ * Combien de points utiliser et quelle réduction en FCFA.
+ * Plafonné au solde, à `maxPercent` % du montant et arrondi pour n'utiliser que des points entiers.
+ */
+export function loyaltyRedemption(p: { base: number; balance: number; pointValue: number; minRedeem: number; maxPercent: number }): {
+  points: number;
+  discount: number;
+} {
+  if (p.pointValue <= 0 || p.base <= 0 || p.balance < Math.max(1, p.minRedeem)) return { points: 0, discount: 0 };
+  const cap = Math.floor((p.base * Math.min(Math.max(p.maxPercent, 0), 100)) / 100);
+  const points = Math.min(p.balance, Math.floor(cap / p.pointValue));
+  return { points, discount: points * p.pointValue };
+}
+
+/** Points gagnés pour un montant payé (hors livraison). */
+export function loyaltyEarned(amountPaid: number, earnPer100: number): number {
+  if (amountPaid <= 0 || earnPer100 <= 0) return 0;
+  return Math.floor(amountPaid / 100) * earnPer100;
 }
 
 export function promoProblem(promo: PricingPromo, now: Date, isFirstOrder: boolean): string | null {

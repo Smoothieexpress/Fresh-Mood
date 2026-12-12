@@ -14,7 +14,7 @@ export const metadata = { title: "Tableau de bord" };
 export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
   const user = await getCurrentUser();
   if (!user) redirect("/connexion?suite=/admin");
-  if (!can(user.role, "dashboard.view")) redirect(can(user.role, "kitchen.view") ? "/admin/cuisine" : "/admin/refuse");
+  if (!can(user.role, "dashboard.view")) redirect(can(user.role, "kitchen.view") ? "/admin/cuisine" : can(user.role, "deliveries.own") ? "/admin/livraisons" : "/admin/refuse");
 
   const sp = await searchParams;
   const period = resolvePeriod(sp);
@@ -37,6 +37,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
       take: 6,
     }),
   ]);
+  const [activeSubs, pendingSubs, ingredients] = await Promise.all([
+    db.subscription.count({ where: { status: "ACTIVE" } }),
+    db.subscription.count({ where: { status: "PENDING_PAYMENT" } }),
+    db.ingredient.findMany({ where: { isActive: true }, select: { id: true, name: true, stock: true, alertThreshold: true, unit: true } }),
+  ]);
+  const lowStock = ingredients.filter((i) => i.stock <= i.alertThreshold).slice(0, 8);
   const count = (s: string) => byStatus.find((b) => b.status === s)?._count ?? 0;
   const periods = [["jour", "Aujourd'hui"], ["semaine", "7 jours"], ["mois", "30 jours"]];
 
@@ -110,8 +116,14 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
               <ul className="flex flex-col gap-1.5 text-sm">{unavailable.map((p) => <li key={p.id}><Link href={`/admin/produits/${p.id}`} className="hover:underline">{p.name}</Link></li>)}</ul>
             )}
           </Panel>
-          <Panel title="Abonnements actifs">
-            <p className="text-sm text-muted">Module prévu en phase 3.</p>
+          <Panel title="Abonnements">
+            <p className="text-sm"><strong>{activeSubs}</strong> actif(s) · <strong>{pendingSubs}</strong> en attente de paiement</p>
+            <Link href="/admin/abonnements" className="mt-2 inline-block text-sm font-semibold text-mint-700 underline">Gérer les abonnements</Link>
+          </Panel>
+          <Panel title="Stock bas">
+            {lowStock.length === 0 ? <p className="text-sm text-muted">{ingredients.length === 0 ? "Aucun ingrédient suivi pour l'instant." : "Rien sous le seuil d'alerte."}</p> : (
+              <ul className="flex flex-col gap-1.5 text-sm">{lowStock.map((i) => <li key={i.id}><Link href="/admin/stocks" className="hover:underline">{i.name}</Link> — <span className="font-bold text-red-700">{i.stock} {i.unit}</span></li>)}</ul>
+            )}
           </Panel>
         </div>
       </div>

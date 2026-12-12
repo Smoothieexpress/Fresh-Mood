@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FavoriteButton } from "@/components/Favorites";
 import { ProductCustomizer } from "@/components/ProductCustomizer";
 import { ProductVisual } from "@/components/ProductVisual";
 import { theme } from "@/components/Illustration";
@@ -48,8 +49,9 @@ export default async function ProductPage({ params }: PageProps<"/produit/[slug]
         <Link href={`/gamme/${product.category.slug}`} className="hover:underline">{product.category.name}</Link>
       </nav>
       <div className="grid gap-8 md:grid-cols-2 md:gap-12">
-        <div className="md:sticky md:top-24 md:self-start">
+        <div className="relative md:sticky md:top-24 md:self-start">
           <ProductVisual imageUrl={product.imageUrl} name={product.name} categoryTheme={product.category.theme} ingredients={product.ingredients} className="aspect-square rounded-[32px]" sizes="(max-width: 768px) 100vw, 50vw" priority />
+          <FavoriteButton productId={product.id} name={product.name} className="absolute right-4 top-4 h-12 w-12" />
         </div>
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">

@@ -3,6 +3,8 @@ import { ActionForm } from "@/components/admin/ActionForm";
 import { PageHeader, Panel, inputCls, labelCls } from "@/components/admin/ui";
 import { requirePermission } from "@/lib/auth";
 import { getSettings, paymentMode } from "@/lib/settings";
+import { smsProvider } from "@/lib/sms";
+import { assistantConfigured } from "@/lib/assistant/config";
 
 export const metadata = { title: "Réglages" };
 
@@ -23,6 +25,31 @@ export default async function SettingsAdmin() {
           </div>
           <label className="flex items-center gap-2"><input type="checkbox" name="cashOnDelivery" defaultChecked={s.cashOnDelivery === "true"} className="h-5 w-5 accent-mint-700" />Accepter le paiement à la livraison / au retrait</label>
           <label className="flex items-center gap-2"><input type="checkbox" name="pickupEnabled" defaultChecked={s.pickupEnabled === "true"} className="h-5 w-5 accent-mint-700" />Proposer le retrait sur place</label>
+
+          <h2 className="mt-4 text-lg font-bold">Notifications SMS</h2>
+          <label className="flex items-center gap-2"><input type="checkbox" name="smsOrderUpdates" defaultChecked={s.smsOrderUpdates === "true"} className="h-5 w-5 accent-mint-700" />Prévenir le client par SMS à chaque étape (reçue, confirmée, en route, livrée)</label>
+          <p className="text-sm text-muted">Fournisseur : <strong>{smsProvider() === "none" ? "aucun (messages seulement enregistrés dans Admin → Notifications)" : smsProvider()}</strong>. Le fournisseur et ses clés se règlent dans les variables d&apos;environnement du serveur.</p>
+
+          <h2 className="mt-4 text-lg font-bold">Fidélité</h2>
+          <label className="flex items-center gap-2"><input type="checkbox" name="loyaltyEnabled" defaultChecked={s.loyaltyEnabled === "true"} className="h-5 w-5 accent-mint-700" />Programme de fidélité actif</label>
+          <div className="grid gap-4 md:grid-cols-4">
+            <label className={labelCls}>Points par 100 F payés<input name="loyaltyEarnPer100" inputMode="numeric" defaultValue={s.loyaltyEarnPer100} className={inputCls} /></label>
+            <label className={labelCls}>Valeur d&apos;un point (F)<input name="loyaltyPointValue" inputMode="numeric" defaultValue={s.loyaltyPointValue} className={inputCls} /></label>
+            <label className={labelCls}>Minimum pour utiliser (points)<input name="loyaltyMinRedeem" inputMode="numeric" defaultValue={s.loyaltyMinRedeem} className={inputCls} /></label>
+            <label className={labelCls}>Part max. du panier (%)<input name="loyaltyMaxPercent" inputMode="numeric" defaultValue={s.loyaltyMaxPercent} className={inputCls} /></label>
+          </div>
+
+          <h2 id="assistant" className="mt-4 scroll-mt-6 text-lg font-bold">Assistant IA</h2>
+          <label className="flex items-center gap-2"><input type="checkbox" name="assistantEnabled" defaultChecked={s.assistantEnabled === "true"} className="h-5 w-5 accent-mint-700" />Afficher l&apos;assistant sur le site</label>
+          <p className="text-sm text-muted">Clé API : <strong>{assistantConfigured() ? "configurée" : "absente — l'assistant reste masqué"}</strong>.</p>
+          <div className="grid gap-4 md:grid-cols-3">
+            <label className={labelCls}>Questions / jour (client connecté)<input name="assistantDailyLimitUser" inputMode="numeric" defaultValue={s.assistantDailyLimitUser} className={inputCls} /></label>
+            <label className={labelCls}>Questions / jour (visiteur)<input name="assistantDailyLimitVisitor" inputMode="numeric" defaultValue={s.assistantDailyLimitVisitor} className={inputCls} /></label>
+            <label className={labelCls}>Plafond / jour (tout le site)<input name="assistantDailyBudget" inputMode="numeric" defaultValue={s.assistantDailyBudget} className={inputCls} /></label>
+          </div>
+          <label className={labelCls}>Infos pour l&apos;assistant (horaires, nouveautés, consignes…)
+            <textarea name="assistantNotes" defaultValue={s.assistantNotes} maxLength={3000} rows={5} className={`${inputCls} h-auto py-2`} placeholder="Ex. : Ouvert du lundi au samedi, 10 h – 21 h. Fermé le dimanche. Nouveau smoothie bissap-gingembre cette semaine." />
+          </label>
         </ActionForm>
       </Panel>
       <Panel title="Paiement en ligne">

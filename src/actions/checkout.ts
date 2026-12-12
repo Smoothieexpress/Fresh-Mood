@@ -18,6 +18,7 @@ const quoteSchema = z.object({
   zoneId: z.string().max(40).nullable(),
   promoCode: z.string().max(40).nullable(),
   customerPhone: z.string().max(30).nullable().optional(),
+  usePoints: z.boolean().optional(),
 });
 
 export type QuoteView =
@@ -25,6 +26,8 @@ export type QuoteView =
       ok: true;
       subtotal: number;
       discount: number;
+      loyaltyDiscount: number;
+      loyaltyPointsUsed: number;
       deliveryFee: number;
       total: number;
       promoApplied: string | null;
@@ -44,6 +47,8 @@ export async function quoteAction(input: unknown): Promise<QuoteView> {
     ok: true,
     subtotal: r.quote.subtotal,
     discount: r.quote.discount,
+    loyaltyDiscount: r.quote.loyaltyDiscount,
+    loyaltyPointsUsed: r.quote.loyaltyPointsUsed,
     deliveryFee: r.quote.deliveryFee,
     total: r.quote.total,
     promoApplied: r.quote.promo?.code ?? null,
@@ -60,6 +65,7 @@ const orderSchema = quoteSchema.extend({
   landmark: z.string().trim().max(200).nullable(),
   note: z.string().trim().max(500).nullable(),
   paymentMethod: z.enum(["MTN_MOMO", "MOOV_MONEY", "CARD", "CASH_ON_DELIVERY"]),
+  saveAddressLabel: z.string().trim().max(40).nullable().optional(),
 });
 
 export type PlaceOrderResult = { ok: true; trackingToken: string } | { ok: false; errors: string[] };
@@ -86,6 +92,8 @@ export async function placeOrderAction(input: unknown): Promise<PlaceOrderResult
     promoCode: d.promoCode || null,
     paymentMethod: d.paymentMethod,
     userId: user?.id ?? null,
+    usePoints: Boolean(user && d.usePoints),
+    saveAddressLabel: user ? d.saveAddressLabel || null : null,
   });
   if (!r.ok) return r;
   return { ok: true, trackingToken: r.trackingToken };

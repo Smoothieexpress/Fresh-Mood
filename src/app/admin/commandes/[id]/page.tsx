@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { markPaymentReceivedAction, setOrderStatusAction } from "@/actions/admin";
+import { assignCourierAction } from "@/actions/delivery";
 import { ErrorBanner, PageHeader, Panel } from "@/components/admin/ui";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -25,9 +26,12 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
       items: { include: { options: true } },
       payments: { orderBy: { createdAt: "desc" } },
       history: { orderBy: { createdAt: "asc" }, include: { changedBy: { select: { name: true } } } },
+      courier: { select: { id: true, name: true, phone: true } },
     },
   });
   if (!order) notFound();
+  const canAssign = order.fulfillment === "DELIVERY" && can(user.role, "deliveries.assign") && !["DELIVERED", "CANCELLED", "REFUNDED"].includes(order.status);
+  const couriers = canAssign ? await db.user.findMany({ where: { role: "COURIER", isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
   const paid = order.payments.some((p) => p.status === "SUCCEEDED");
   const next = can(user.role, "orders.manage") ? allowedNextStatuses(order.status, order.fulfillment, paid) : [];
   const pendingPayment = order.payments.find((p) => p.status === "PENDING" && p.provider !== "cash");
@@ -57,6 +61,24 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
             <Link href={`/admin/commandes/${order.id}/bon`} className="rounded-xl border border-mint-200 px-4 py-2.5 font-bold hover:bg-mint-50">Imprimer le bon de préparation</Link>
           </div>
           {order.status === "PAYMENT_PENDING" && !paid && <p className="mt-3 text-sm text-muted">La commande ne peut être confirmée qu&apos;après réception du paiement.</p>}
+        </Panel>
+      )}
+
+      {order.fulfillment === "DELIVERY" && (
+        <Panel title="Livreur">
+          {canAssign ? (
+            couriers.length === 0 ? <p className="text-sm text-muted">Aucun livreur actif. Crée un utilisateur avec le rôle Livreur dans <Link href="/admin/utilisateurs" className="underline">Utilisateurs</Link>.</p> : (
+              <form action={assignCourierAction} className="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="orderId" value={order.id} /><input type="hidden" name="back" value={back} />
+                <label htmlFor="courierId" className="text-sm font-semibold">Affecter à</label>
+                <select id="courierId" name="courierId" defaultValue={order.courierId ?? ""} className="h-11 rounded-xl border border-mint-200 bg-white px-3">
+                  <option value="">— Aucun —</option>
+                  {couriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <button className="h-11 rounded-xl bg-mint-700 px-4 font-bold text-white">Enregistrer</button>
+              </form>
+            )
+          ) : <p className="text-sm">{order.courier ? `${order.courier.name} (${order.courier.phone})` : "Aucun livreur affecté."}</p>}
         </Panel>
       )}
 

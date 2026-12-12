@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FavoriteButton } from "./Favorites";
 import { ProductVisual } from "./ProductVisual";
 import { theme } from "./Illustration";
 import { fcfa } from "@/lib/format";
@@ -8,9 +9,10 @@ export function ProductCard({ product, compact = false }: { product: ProductCard
   const t = theme(product.category.theme);
   const unavailable = !product.isAvailable;
   return (
+    <div className="relative">
     <Link
       href={`/produit/${product.slug}`}
-      className={`group flex flex-col overflow-hidden rounded-[var(--radius-card)] border border-mint-100 bg-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-mint-900/10 ${unavailable ? "opacity-60" : ""}`}
+      className={`group flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-mint-100 bg-white transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-mint-900/10 ${unavailable ? "opacity-60" : ""}`}
     >
       <div className="relative">
         <ProductVisual
@@ -41,5 +43,7 @@ export function ProductCard({ product, compact = false }: { product: ProductCard
         </div>
       </div>
     </Link>
+    <FavoriteButton productId={product.id} name={product.name} className="absolute right-3 top-3" />
+    </div>
   );
 }

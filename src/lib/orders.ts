@@ -3,7 +3,10 @@ import { randomBytes, randomInt } from "node:crypto";
 import { db } from "./db";
 import { priceCart, type CartLineInput, type PricingProduct } from "./pricing";
 import { allowedNextStatuses } from "./order-status";
-import { getSettings } from "./settings";
+import { getSettings, loyaltyConfig } from "./settings";
+import { loyaltyEarned } from "./pricing";
+import { onOrderPlaced, onStatusChanged } from "./notifications";
+import { deductStock } from "./stock";
 import type { OrderStatus, PaymentMethod } from "@/generated/prisma/enums";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -43,6 +46,7 @@ export async function quoteCart(input: {
   promoCode?: string | null;
   customerPhone?: string | null;
   userId?: string | null;
+  usePoints?: boolean;
 }) {
   const products = await loadPricingProducts(input.lines.map((l) => l.productId));
   const zone = input.zoneId ? await db.deliveryZone.findUnique({ where: { id: input.zoneId } }) : null;
@@ -60,6 +64,12 @@ export async function quoteCart(input: {
           },
         })
       : 0;
+  let loyalty = null;
+  if (input.userId && input.usePoints) {
+    const cfg = loyaltyConfig(await getSettings());
+    const u = await db.user.findUnique({ where: { id: input.userId }, select: { loyaltyPoints: true } });
+    if (cfg.enabled && u) loyalty = { use: true, balance: u.loyaltyPoints, pointValue: cfg.pointValue, minRedeem: cfg.minRedeem, maxPercent: cfg.maxPercent };
+  }
   const result = priceCart({
     lines: input.lines,
     products,
@@ -67,6 +77,7 @@ export async function quoteCart(input: {
     zone,
     promo,
     isFirstOrder: previous === 0,
+    loyalty,
   });
   if (code && !promo && result.ok) result.warnings.push("Code promo inconnu.");
   return result;
@@ -85,6 +96,8 @@ export type CreateOrderInput = {
   promoCode: string | null;
   paymentMethod: PaymentMethod;
   userId: string | null;
+  usePoints?: boolean;
+  saveAddressLabel?: string | null; // client connecté : enregistrer cette adresse
 };
 
 export type CreateOrderResult =
@@ -128,8 +141,33 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
         });
         if (updated.count === 0) throw new PromoExhausted();
       }
+      if (quote.loyaltyPointsUsed > 0 && input.userId) {
+        // Débit atomique : refuse si le solde a baissé entre-temps.
+        const debited = await tx.user.updateMany({
+          where: { id: input.userId, loyaltyPoints: { gte: quote.loyaltyPointsUsed } },
+          data: { loyaltyPoints: { decrement: quote.loyaltyPointsUsed } },
+        });
+        if (debited.count === 0) throw new PointsChanged();
+      }
+      if (input.userId && input.saveAddressLabel && input.fulfillment === "DELIVERY" && input.addressText) {
+        const count = await tx.address.count({ where: { userId: input.userId } });
+        const same = await tx.address.findFirst({ where: { userId: input.userId, details: input.addressText } });
+        if (count < 10 && !same) {
+          await tx.address.create({
+            data: {
+              userId: input.userId,
+              label: input.saveAddressLabel.slice(0, 40),
+              district: quote.zone?.name ?? "",
+              city: "",
+              details: input.addressText,
+              landmark: input.landmark,
+              zoneId: quote.zone?.id ?? null,
+            },
+          });
+        }
+      }
 
-      return tx.order.create({
+      const created = await tx.order.create({
         data: {
           code: orderCode(),
           trackingToken: randomBytes(18).toString("base64url"),
@@ -145,6 +183,8 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
           note: input.note,
           subtotal: quote.subtotal,
           discount: quote.discount,
+          loyaltyDiscount: quote.loyaltyDiscount,
+          loyaltyPointsUsed: quote.loyaltyPointsUsed,
           deliveryFee: quote.deliveryFee,
           total: quote.total,
           promoCode: quote.promo?.code ?? null,
@@ -174,10 +214,18 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
           history: { create: { status, note: "Commande passée par le client" } },
         },
       });
+      if (created.loyaltyPointsUsed > 0 && input.userId) {
+        await tx.loyaltyTransaction.create({
+          data: { userId: input.userId, points: -created.loyaltyPointsUsed, reason: "order.used", orderId: created.id },
+        });
+      }
+      return created;
     });
+    await onOrderPlaced(order.id);
     return { ok: true, code: order.code, trackingToken: order.trackingToken };
   } catch (e) {
     if (e instanceof PromoExhausted) return { ok: false, errors: ["Ce code promo vient d'atteindre sa limite."] };
+    if (e instanceof PointsChanged) return { ok: false, errors: ["Ton solde de points a changé. Recharge la page."] };
     // Requête concurrente avec la même clé : la première a gagné.
     const again = await db.order.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (again) return { ok: true, code: again.code, trackingToken: again.trackingToken };
@@ -186,6 +234,7 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
 }
 
 class PromoExhausted extends Error {}
+class PointsChanged extends Error {}
 
 export async function changeOrderStatus(params: {
   orderId: string;
@@ -193,7 +242,7 @@ export async function changeOrderStatus(params: {
   userId: string;
   note?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  return db.$transaction(async (tx) => {
+  const result = await db.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { id: params.orderId }, include: { payments: true } });
     if (!order) return { ok: false as const, error: "Commande introuvable." };
     const paid = order.payments.some((p) => p.status === "SUCCEEDED");
@@ -216,6 +265,46 @@ export async function changeOrderStatus(params: {
     if (params.to === "CANCELLED") {
       await tx.payment.updateMany({ where: { orderId: order.id, status: "PENDING" }, data: { status: "CANCELLED" } });
     }
+    if (params.to === "DELIVERED") {
+      await tx.order.update({ where: { id: order.id }, data: { deliveredAt: new Date() } });
+    }
+    await applyLoyalty(tx, order.id, params.to);
+    if (params.to === "PREPARING") await deductStock(tx, order.id, params.userId);
     return { ok: true as const };
   });
+  if (result.ok) await onStatusChanged(params.orderId, params.to);
+  return result;
+}
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+/** Points de fidélité : gagnés à la livraison, rendus si la commande est annulée, repris si remboursée. */
+async function applyLoyalty(tx: Tx, orderId: string, to: OrderStatus) {
+  const order = await tx.order.findUnique({ where: { id: orderId } });
+  if (!order?.userId) return;
+  const userId = order.userId;
+  const done = async (reason: string) => (await tx.loyaltyTransaction.count({ where: { orderId, reason } })) > 0;
+
+  if (to === "DELIVERED" && !order.loyaltyAwarded) {
+    const cfg = loyaltyConfig(await getSettings());
+    const points = cfg.enabled ? loyaltyEarned(order.subtotal - order.discount - order.loyaltyDiscount, cfg.earnPer100) : 0;
+    await tx.order.update({ where: { id: orderId }, data: { loyaltyAwarded: true } });
+    if (points > 0) {
+      await tx.user.update({ where: { id: userId }, data: { loyaltyPoints: { increment: points } } });
+      await tx.loyaltyTransaction.create({ data: { userId, points, reason: "order.earned", orderId } });
+    }
+  }
+  if ((to === "CANCELLED" || to === "REFUNDED") && order.loyaltyPointsUsed > 0 && !(await done("order.refund"))) {
+    await tx.user.update({ where: { id: userId }, data: { loyaltyPoints: { increment: order.loyaltyPointsUsed } } });
+    await tx.loyaltyTransaction.create({ data: { userId, points: order.loyaltyPointsUsed, reason: "order.refund", orderId } });
+  }
+  if (to === "REFUNDED" && order.loyaltyAwarded && !(await done("order.revoke"))) {
+    const earned = await tx.loyaltyTransaction.aggregate({ where: { orderId, reason: "order.earned" }, _sum: { points: true } });
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { loyaltyPoints: true } });
+    const take = Math.min(earned._sum.points ?? 0, user?.loyaltyPoints ?? 0);
+    if (take > 0) {
+      await tx.user.update({ where: { id: userId }, data: { loyaltyPoints: { decrement: take } } });
+      await tx.loyaltyTransaction.create({ data: { userId, points: -take, reason: "order.revoke", orderId } });
+    }
+  }
 }

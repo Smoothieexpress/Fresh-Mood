@@ -65,25 +65,8 @@ export const PAGES: Record<string, ContentPage> = {
       { h: "Puis-je suivre ma commande ?", p: ["Oui, un lien de suivi est créé à chaque commande. Il se met à jour automatiquement. Il n'y a pas de suivi GPS en direct du livreur."] },
       { h: "J'ai une allergie, que faire ?", p: ["Les allergènes connus sont indiqués sur chaque fiche produit. Signale ton allergie dans la note de commande. Notre cuisine manipule plusieurs ingrédients : nous ne pouvons pas garantir l'absence totale de traces."] },
       { h: "Les valeurs nutritionnelles sont-elles fiables ?", p: ["Elles sont calculées à partir de nos fiches recettes et affichées uniquement une fois validées. Elles restent indicatives et ne remplacent pas un avis médical."] },
-      { h: "Proposez-vous des abonnements ?", p: ["Les programmes et abonnements arrivent bientôt. Les entreprises peuvent déjà nous contacter pour des commandes groupées."] },
+      { h: "Proposez-vous des abonnements ?", p: ["Oui : choisis un programme sur la page Programmes, tes jours et ton créneau. L'abonnement démarre après réception du paiement. Les entreprises peuvent nous contacter pour des commandes groupées."] },
     ],
-  },
-  programmes: {
-    title: "Programmes alimentaires",
-    description: "Programmes Fresh Fit, Fresh Balance et déjeuner : tes repas de la semaine planifiés et livrés.",
-    intro: "Des repas planifiés à l'avance, livrés les jours de ton choix. Les formules sont en préparation.",
-    blocks: [
-      { h: "Programme Fresh Fit", p: ["Pour les sportifs qui veulent des repas riches en protéines sans y penser chaque jour."] },
-      { h: "Programme Fresh Balance", p: ["Des repas équilibrés et des portions maîtrisées pour ton quotidien. Pas un régime médical."] },
-      { h: "Programme déjeuner", p: ["Ton déjeuner livré au bureau, du lundi au vendredi."] },
-      { h: "Entreprises et salles de sport", p: ["Commandes groupées et offres partenaires : contacte-nous."] },
-    ],
-  },
-  abonnements: {
-    title: "Abonnements",
-    description: "Abonnements hebdomadaires et mensuels Fresh Mood.",
-    intro: "Les abonnements hebdomadaires et mensuels arrivent bientôt : choisis ta durée, tes jours et ton adresse, suspends selon les conditions.",
-    blocks: [{ h: "Être prévenu·e du lancement", p: ["Inscris-toi à la newsletter depuis la page d'accueil, ou écris-nous sur WhatsApp."] }],
   },
   "conditions-generales": {
     title: "Conditions générales",

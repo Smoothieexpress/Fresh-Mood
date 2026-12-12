@@ -8,15 +8,20 @@ import { ROLE_LABELS, can, isStaff, type Permission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: { default: "Administration", template: "%s · Admin Fresh Mood" }, robots: { index: false, follow: false } };
 
-const ITEMS: { href: string; label: string; perm: Permission }[] = [
+const ITEMS: { href: string; label: string; perm: Permission | Permission[] }[] = [
   { href: "/admin", label: "Tableau de bord", perm: "dashboard.view" },
   { href: "/admin/commandes", label: "Commandes", perm: "orders.view" },
   { href: "/admin/cuisine", label: "Cuisine", perm: "kitchen.view" },
+  { href: "/admin/livraisons", label: "Livraisons", perm: ["deliveries.assign", "deliveries.own"] },
+  { href: "/admin/abonnements", label: "Abonnements", perm: "subscriptions.manage" },
+  { href: "/admin/stocks", label: "Stocks & recettes", perm: "stock.manage" },
   { href: "/admin/produits", label: "Catalogue", perm: "catalog.manage" },
   { href: "/admin/gammes", label: "Gammes", perm: "catalog.manage" },
   { href: "/admin/clients", label: "Clients", perm: "customers.view" },
   { href: "/admin/zones", label: "Zones de livraison", perm: "zones.manage" },
   { href: "/admin/promotions", label: "Promotions", perm: "promos.manage" },
+  { href: "/admin/notifications", label: "SMS envoyés", perm: "notifications.view" },
+  { href: "/admin/assistant", label: "Assistant IA", perm: "assistant.view" },
   { href: "/admin/utilisateurs", label: "Utilisateurs", perm: "users.manage" },
   { href: "/admin/reglages", label: "Réglages", perm: "settings.manage" },
 ];
@@ -25,9 +30,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await getCurrentUser();
   if (!user) redirect("/connexion?suite=/admin");
   if (!isStaff(user.role)) redirect("/compte");
-  const items = ITEMS.filter((i) => can(user.role, i.perm));
+  const items = ITEMS.filter((i) => (Array.isArray(i.perm) ? i.perm : [i.perm]).some((p) => can(user.role, p)));
   return (
-    <div className="flex min-h-screen flex-wrap bg-[#F1F5F3]">
+    <div className="flex min-h-screen flex-wrap content-start bg-[#F1F5F3] lg:flex-nowrap">
       <aside className="w-full bg-ink text-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:overflow-y-auto print:hidden">
         <div className="flex items-center justify-between gap-2 p-5">
           <Link href="/admin" className="font-display text-2xl font-extrabold text-mint-300">
